@@ -225,7 +225,7 @@ Some AI apps can only handle so many tools, and small local models do better wit
 <!-- profiles:start -->
 | Number | Name | What it's for | Tools |
 |:-:|---|---|:-:|
-| 1 | `essentials` | The daily basics: what's due, your grades, announcements and reading an assignment. Nothing here changes Canvas. Best for small local models. | 24 |
+| 1 | `essentials` | The daily basics: what's due, your grades, announcements, your calendar and reading an assignment. Nothing here changes Canvas. Best for small local models. | 25 |
 | 2 | `core` | A bit of everything, including turning in work and sending messages. | 49 |
 | 3 | `study` | Planning your week and studying: planner, calendar, study plans, course files and pages. | 38 |
 | 4 | `grades` | Grades and feedback: scores, what-if, what you need on the final, rubrics and comments. | 31 |
