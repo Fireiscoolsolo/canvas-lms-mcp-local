@@ -46,11 +46,11 @@ const file = ${JSON.stringify(path.join(dir, '.claude.json'))};
 const c = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
 c.mcpServers ||= {};
 const a = process.argv.slice(2);
-if (a[1] === 'remove') delete c.mcpServers.canvas;
+if (a[1] === 'remove') delete c.mcpServers[a[2]];
 if (a[1] === 'add') {
   if (${claude === 'broken'}) { console.error('no more servers today'); process.exit(1); }
   const env = {}; let i = 2; while (a[i] !== '--') { if (a[i] === '-e') { const [k, ...v] = a[++i].split('='); env[k] = v.join('='); } i++; }
-  c.mcpServers.canvas = { type: 'stdio', command: a[i + 1], args: a.slice(i + 2), env };
+  c.mcpServers[a[2]] = { type: 'stdio', command: a[i + 1], args: a.slice(i + 2), env };
 }
 fs.writeFileSync(file, JSON.stringify(c));
 `);
@@ -346,4 +346,59 @@ test('setup by answering its questions', async (t) => {
   assert.match(all, /Canvas rejected the token/);
   assert.match(all, /"nonsense" isn't a tool profile/);
   assert.equal(l.read(l.cursor).mcpServers.canvas.env.CANVAS_PROFILE, 'essentials', 'Enter takes the suggestion for that app');
+});
+
+test('a second school gets its own entry next to the first, in every kind of app', async (t) => {
+  const l = await lab(t);
+  l.put(l.home('.codex', 'config.toml'), '');
+  await l.setup('cursor,chatgpt,claude-code');
+  const r = await l.setup('cursor,chatgpt,claude-code', '--name', 'College');
+  assert.equal(r.code, 0, r.out);
+  const toml = parseToml(fs.readFileSync(l.home('.codex', 'config.toml'), 'utf8')).mcp_servers;
+  for (const servers of [l.read(l.cursor).mcpServers, l.read(l.home('.claude.json')).mcpServers, toml]) {
+    assert.deepEqual(Object.keys(servers).sort(), ['canvas', 'canvas-college']);
+    assert.equal(servers['canvas-college'].env.CANVAS_ACCOUNT, 'college');
+    assert.equal(servers['canvas-college'].env.CANVAS_PROFILE, 'core', 'two full sets are too much for one app');
+    assert.equal(servers.canvas.env.CANVAS_ACCOUNT, undefined);
+  }
+  const again = await l.setup('cursor,chatgpt,claude-code', '--name', 'canvas');
+  assert.equal(again.code, 0, again.out);
+  assert.deepEqual(Object.keys(l.read(l.cursor).mcpServers).sort(), ['canvas', 'canvas-college'], 'canvas is the first one, not canvas-canvas');
+  assert.match((await l.setup('cursor', '--name', 'my school!')).out, /letters, numbers and dashes/);
+});
+
+test('with two schools, token and remove work on the one you name and never guess', async (t) => {
+  const l = await lab(t);
+  await l.setup('cursor');
+  await l.setup('cursor', '--name', 'college');
+  const token = (...more) => run(['token', '--token-stdin', ...more], { env: l.env, input: 'newer-token-456\n' });
+  const tokens = () => Object.fromEntries(Object.entries(l.read(l.cursor).mcpServers).map(([k, v]) => [k, v.env.CANVAS_API_TOKEN]));
+  const unsure = await token();
+  assert.equal(unsure.code, 1);
+  assert.match(unsure.out, /--name canvas.*--name college/s);
+  assert.deepEqual(tokens(), { canvas: GOOD, 'canvas-college': GOOD });
+  assert.equal((await token('--name', 'college')).code, 0);
+  assert.deepEqual(tokens(), { canvas: GOOD, 'canvas-college': 'newer-token-456' });
+  const gone = await run(['remove', '--yes', '--name', 'college'], { env: l.env });
+  assert.equal(gone.code, 0, gone.out);
+  assert.deepEqual(tokens(), { canvas: GOOD });
+  await l.setup('cursor', '--name', 'college');
+  assert.equal((await run(['remove', '--yes'], { env: l.env })).code, 0);
+  assert.deepEqual(tokens(), {}, 'without a name, remove takes out all of them');
+});
+
+test('doctor looks at every school', async (t) => {
+  const l = await lab(t);
+  await l.setup('cursor');
+  await l.setup('cursor', '--name', 'college');
+  const file = l.read(l.cursor);
+  file.mcpServers['canvas-college'].env.CANVAS_API_TOKEN = 'expired';
+  l.put(l.cursor, file);
+  const r = await run(['doctor', '--quick'], { env: l.env });
+  assert.equal(r.code, 1);
+  assert.match(r.out, /✔ Cursor: signed in as Alex/);
+  assert.match(r.out, /✖ Cursor \(canvas-college\): Canvas rejected the token/);
+  const shared = await run(['doctor', '--report', '--quick'], { env: l.env });
+  assert.match(shared.out, /canvas-lms-mcp-local/);
+  assert.doesNotMatch(shared.out, /college/i, 'the name you gave a school may say which school it is');
 });

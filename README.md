@@ -100,6 +100,8 @@ It's free, and you don't need Node.js or a terminal.
 npx canvas-lms-mcp-local setup
 ```
 
+Type the whole name, with `-local` at the end: `canvas-lms-mcp` without it is somebody else's project.
+
 It asks for your school's Canvas address and your token, checks they work, then adds Canvas to the apps you pick: **Claude Desktop, the ChatGPT desktop app, Claude Code, Cursor, VS Code, Windsurf, LM Studio, Google Antigravity, GitHub Copilot CLI, Zed and Gemini CLI**. For another app that uses an `mcpServers` file, add `--file <path>`. Your old settings are backed up first. It can also keep the token in Windows Credential Manager, the macOS Keychain or the Linux keyring instead of in each app's settings file.
 
 Afterwards, fully quit and reopen your app (the command tells you how for each one).
@@ -157,6 +159,45 @@ npx -y canvas-lms-mcp-local@latest
 ```
 
 For Claude Code, `npx canvas-lms-mcp-local setup --apps claude-code` does it for you. Then check your client's MCP status to confirm it's connected.
+</details>
+
+<details>
+<summary><b>Two schools, or two accounts</b></summary>
+
+Give the second one a short name of its own:
+
+```bash
+npx canvas-lms-mcp-local setup --name college
+```
+
+Your apps then have `canvas` and `canvas-college` next to each other, each with its own token. Say which school you mean when you ask. The second one starts with the `core` tools, because two full sets are more than most apps handle well. `token` and `remove` take the same `--name`.
+</details>
+
+<details>
+<summary><b>Docker, without Node.js</b></summary>
+
+```bash
+docker build -t canvas-lms-mcp-local https://github.com/Fireiscoolsolo/canvas-lms-mcp-local.git
+```
+
+Then use this entry in your AI app:
+
+```json
+{
+  "mcpServers": {
+    "canvas": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "-e", "CANVAS_API_TOKEN", "-e", "CANVAS_BASE_URL", "-v", "canvas-files:/data", "canvas-lms-mcp-local"],
+      "env": {
+        "CANVAS_API_TOKEN": "your_token_here",
+        "CANVAS_BASE_URL": "https://yourschool.instructure.com"
+      }
+    }
+  }
+}
+```
+
+To get downloaded files in a folder you can open, put its path in place of `canvas-files`. Your computer's password store and `setup` don't work from inside a container.
 </details>
 
 ### 3. Try it
@@ -288,8 +329,8 @@ Everything is made for a student's own account.
 
 The server also adds these to your AI app's menus. They don't count as tools.
 
-- **Prompts**: *Daily briefing*, *Plan my week*, *Plan my study blocks*, *What did I miss?*, *Start this assignment*, *Prep me for an exam*, *How are my grades?*, *Am I on track to pass?*, *Catch me up on a course*, *Draft an email to my professor*, *Semester wrap-up*, *Quiz me*, *Check my draft*, *Weekly review*, *What does my feedback say?*, *When are my exams?*, *Make flashcards*, *Summarize a lecture*, *Help me reply in a discussion*, *I'm behind. Where do I start?*, *Start of term*, *Plan our group project*, *Do a peer review* and *Weekly summary for a parent*. Each one tells the assistant which tools to use, and course names autocomplete. A prompt only shows up when the [tool profile](#tool-profiles) has every tool it uses.
-- **Attachments**: attach a course syllabus, or an assignment due in the next 14 days, to a chat the same way you'd attach a file.
+- **Prompts**: *Daily briefing*, *Plan my week*, *Plan my study blocks*, *What did I miss?*, *Start this assignment*, *Prep me for an exam*, *How are my grades?*, *Am I on track to pass?*, *Catch me up on a course*, *Draft an email to my professor*, *Semester wrap-up*, *Quiz me*, *Check my draft*, *Weekly review*, *What does my feedback say?*, *When are my exams?*, *Make flashcards*, *Summarize a lecture*, *Help me reply in a discussion*, *I'm behind. Where do I start?*, *Start of term*, *Plan our group project*, *Do a peer review*, *Weekly summary for a parent*, *Draw my dashboard*, *Remember it for good* and *Bring my grade back up*. Each one tells the assistant which tools to use, and course names autocomplete. A prompt only shows up when the [tool profile](#tool-profiles) has every tool it uses.
+- **Attachments**: attach a course syllabus, an assignment due in the next 14 days, or a page, file or announcement from the last weeks to a chat the same way you'd attach a file.
 
 Apps that support MCP prompts and resources, such as Claude Desktop, show them in the **+** menu.
 

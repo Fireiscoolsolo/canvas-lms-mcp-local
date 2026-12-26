@@ -33,6 +33,18 @@ jobs:
       - run: npm ci
       - run: npm test
 
+
+  docker:
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The Docker image builds and answers over stdin
+        run: |
+          docker build -t canvas-local-test .
+          echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}' \
+            | timeout 60 docker run -i --rm -e CANVAS_API_TOKEN=x -e CANVAS_BASE_URL=https://canvas.example.edu canvas-local-test | grep '"serverInfo"'
+
   names:
     timeout-minutes: 10
     runs-on: ubuntu-latest
