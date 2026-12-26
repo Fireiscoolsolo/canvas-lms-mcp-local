@@ -56,7 +56,7 @@ if (Number(process.versions.node.split('.')[0]) < 18) {
     defaultDownloadDir: defaultDownloadDir(),
     stateDir: defaultStateDir(),
     log,
-    missingTokenHelp: 'Add it to your AI app\'s Canvas settings, or run: npx canvas-lms-mcp-local setup. On Windows, the free Canvas MCP Installer Assistant can set it up for you: https://fireiscoolsolo.github.io/canvas-lms-mcp-local/app/',
+    missingTokenHelp: 'Add it to your AI app\'s Canvas settings, or run: npx canvas-lms-mcp-local setup. On Windows and Mac, the Canvas MCP Installer Assistant can set it up for you: https://fireiscoolsolo.github.io/canvas-lms-mcp-local/app/',
   });
 
   // When the app closes during a question, writing to it fails. Without these, reporting that failure fails too, forever.

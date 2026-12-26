@@ -15,4 +15,4 @@ labels: bug
 ```
 ```
 
-**Your setup:** paste what `npx canvas-lms-mcp-local doctor --report` prints. It leaves out your name, school and token
+**Your setup:** paste what `npx canvas-lms-mcp-local doctor --report` prints. It leaves out your name, school and token. Also say which AI app you use, its version, and the version of the Canvas MCP Installer Assistant if you used it

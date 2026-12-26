@@ -1,14 +1,14 @@
 # Security
 
 ## Supported versions
-Security fixes go into the newest release only, so keep it up to date. On Windows, the [Canvas MCP Installer Assistant](https://fireiscoolsolo.github.io/canvas-lms-mcp-local/app/) updates it for you.
+Security fixes go into the newest release only, so keep it up to date. On Windows and Mac, the [Canvas MCP Installer Assistant](https://fireiscoolsolo.github.io/canvas-lms-mcp-local/app/) updates it for you.
 
 | Version | Gets security fixes |
 |---|---|
 | The newest release | Yes |
 | Anything older | No. Update first |
 
-It needs Node.js 18 or newer. Every change is tested on Node 18, 20, 22 and 24, on Windows, macOS and Linux.
+It needs Node.js 18 or newer. Every change is tested on Node 18, 20, 22, 24 and 26, on Windows, macOS and Linux.
 
 ## Threat model
 

@@ -1,9 +1,10 @@
 @echo off
 setlocal
 title Canvas publish
-rem A fixed release of the MCP Registry publisher, checked against the SHA-256 GitHub lists for it.
-set "PUBLISHER_VERSION=v1.8.4"
-set "PUBLISHER_SHA256=8b20a143ad2733525d2a1e5080b0fb920b430eaf060b0a439c16bd9c390032f0"
+rem A fixed release of the MCP Registry publisher, checked against the SHA-256 GitHub lists for it (mcp-publisher.json).
+cd /d "%~dp0"
+for /f "delims=" %%v in ('node -p "require('./mcp-publisher.json').version"') do set "PUBLISHER_VERSION=%%v"
+for /f "delims=" %%v in ('node -p "require('./mcp-publisher.json').windows"') do set "PUBLISHER_SHA256=%%v"
 set "TOOLS=%LOCALAPPDATA%\mcp-publisher\%PUBLISHER_VERSION%"
 set "PUBLISHER=%TOOLS%\mcp-publisher.exe"
 rem Both projects sit next to each other in one folder; this file is in the Local one.
@@ -105,19 +106,16 @@ echo --- Checking %NAME% %VERSION%
 set "DIRTY="
 for /f "delims=" %%c in ('git status --porcelain') do set "DIRTY=1"
 if defined DIRTY goto check_dirty
-set "BRANCH="
-for /f "delims=" %%b in ('git branch --show-current') do set "BRANCH=%%b"
-if /i "%BRANCH%"=="main" goto check_versions
-echo This project is on the branch "%BRANCH%", not main.
-choice /c YN /m "Publish from %BRANCH% anyway"
-if errorlevel 2 (
-  set "BLOCKED=%BLOCKED% %NAME%:branch"
-  exit /b 0
-)
-:check_versions
-node scripts\release-check.mjs
+rem Only a commit that is main on GitHub and has the version's tag, so anyone can find what was published.
+node scripts\release-check.mjs --release
 if errorlevel 1 (
   set "BLOCKED=%BLOCKED% %NAME%:versions"
+  exit /b 0
+)
+echo Installing exactly what the lock file lists.
+call npm ci --omit=dev
+if errorlevel 1 (
+  set "BLOCKED=%BLOCKED% %NAME%:install"
   exit /b 0
 )
 set "LOG=%TEMP%\canvas-publish-%NAME%-tests.log"
