@@ -72,7 +72,7 @@ export default function register(ctx) {
 
   tool({
     name: 'create_planner_note', group: P, write: true,
-    description: 'Add a to-do note to your Canvas planner, e.g. "Email Prof. Lee about the extension". It shows on your Canvas To Do list and calendar. Only you see it.',
+    description: 'Add a reminder or to-do note to your Canvas planner, e.g. "Email Prof. Lee about the extension". It shows on your Canvas To Do list and calendar. Only you see it.',
     schema: {
       title: z.string().describe('What to do, e.g. "Start the lab report".'),
       todo_date: z.string().describe('When, as an ISO 8601 date or date-time, e.g. "2026-11-07" or "2026-11-07T18:00:00".'),

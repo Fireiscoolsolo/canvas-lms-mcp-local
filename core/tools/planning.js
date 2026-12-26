@@ -1,4 +1,5 @@
 // Synthetic planning tools: no single Canvas endpoint, they merge several. Registered by core/index.js.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
@@ -221,6 +222,32 @@ export default function register(ctx) {
     return rows.map((c) => omitEmpty({ course: c.name, course_id: c.id, starts: friendly(c.start_at || c.term?.start_at), invitation: (c.enrollments || []).some((e) => e.enrollment_state === 'invited') ? 'You have an invitation to accept in Canvas.' : undefined }));
   }
 
+  /** What makes up an assignment for a student. Only a fingerprint of the text is kept, without the parts of links that differ on every request. */
+  const asSeen = (x) => ({ due: x.due_at || null, points: x.points_possible ?? null, text: crypto.createHash('sha256').update(html2text(x.description || '').replace(/\?[^\s)\]]*/g, '')).digest('hex').slice(0, 12) });
+
+  /** Teachers move dates and edit instructions without a notice, so upcoming work is compared with the last look. */
+  async function changedAssignments(key, part) {
+    const before = state.get(key);
+    const now = {};
+    const changed = [];
+    const ahead = (t) => !t || Date.parse(t) > Date.now();
+    await Promise.all((await activeCourses()).map(async (c) => {
+      for (const x of await part.read(`assignments in ${c.name || c.id}`, () => canvas.paginate(`/courses/${c.id}/assignments`, { per_page: 100 }, { max: 500, ttl: 30000 }), [])) {
+        const is = asSeen(x);
+        now[x.id] = is;
+        const was = before?.[x.id];
+        if (!was || !(ahead(is.due) || ahead(was.due))) continue;
+        const changes = [
+          was.due !== is.due && `due date: ${friendly(was.due) || 'none'} → ${friendly(is.due) || 'none'}`,
+          was.points !== is.points && `points: ${was.points ?? 'none'} → ${is.points ?? 'none'}`,
+          was.text !== is.text && 'the instructions were edited: read them again with assignment_brief',
+        ].filter(Boolean);
+        if (changes.length) changed.push({ assignment: x.name, course: c.name, course_id: c.id, assignment_id: x.id, changes });
+      }
+    }));
+    return { changed, now: { ...before, ...now } };
+  }
+
   tool({
     name: 'diff_since_last_check', group: N,
     schema: { since: z.string().optional().describe('ISO 8601 timestamp, e.g. 2026-09-01T00:00:00Z. Omit to use the last time this was checked (or 3 days ago the first time).') },
@@ -243,8 +270,10 @@ export default function register(ctx) {
           grade: s.grade, score: s.score,
         }));
       }
-      if (!a.since) state.set(key, started); // only a look at everything new moves the mark, and only once it worked
-      return ok({ since: sinceIso, since_local: localize(sinceIso), since_source: a.since ? 'given' : remembered ? 'last check' : 'first check: 3 days ago', changed_items: fresh.length, by_type: grouped });
+      const part = parts();
+      const work = a.since ? null : await changedAssignments(`${key}|assignments`, part);
+      if (!a.since) { state.set(key, started); state.set(`${key}|assignments`, work.now); } // only a look at everything new moves the mark, and only once it worked
+      return ok({ since: sinceIso, since_local: localize(sinceIso), since_source: a.since ? 'given' : remembered ? 'last check' : 'first check: 3 days ago', changed_items: fresh.length, changed_assignments: work?.changed.length ? work.changed : undefined, could_not_check: part.list(), by_type: grouped });
     },
   });
 

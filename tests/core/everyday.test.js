@@ -270,3 +270,38 @@ test('a rejected token is still a rejected token, and an open Files page is aske
   assert.match(text(bad), /token was rejected/);
   await run(null, 'list_course_files', { course_id: '1' }, { look: (c) => assert.ok(!c.calls.some((x) => /modules|pages/.test(x.path))) });
 });
+
+test('a discussion shows what the teacher asks for next to what you wrote', async () => {
+  const thread = (m, p) => (/discussion_topics\/7$/.test(p) ? { body: { id: '7', title: 'Debate', message: '<p>Is it fair? Post once and reply to two classmates by Friday. Be kind.</p>', assignment_id: '9', assignment: { id: '9' } } }
+    : /assignments\/9$/.test(p) ? { body: { id: '9', checkpoints } }
+      : /\/view$/.test(p) ? { body: { view: [{ id: '1', user_id: '1', message: 'Mine' }], participants: [], unread_entries: [] } } : null);
+  const r = json(await run(thread, 'get_full_topic_view', { course_id: '1', topic_id: '7' }));
+  assert.match(r.asked_for, /Post once and reply to two classmates/);
+  assert.doesNotMatch(r.asked_for, /Be kind/);
+  assert.equal(r.your_posts, 1);
+  assert.equal(r.your_replies, 0);
+  assert.equal(r.due_dates.length, 2);
+});
+
+test('the next free office-hour slots come with the ID that books them', async () => {
+  const slots = [{ id: '31', start_at: inDays(4), available_slots: 1 }, { id: '30', start_at: inDays(2), available_slots: 1 }, { id: '29', start_at: inDays(1), available_slots: 0 }, { id: '28', start_at: inDays(-1), available_slots: 1 }];
+  const r = json(await run((m, p) => (p === '/appointment_groups' ? { body: [{ id: '3', title: 'Office hours', appointments: slots }] } : null), 'course_contacts', { course_id: '1' }));
+  assert.deepEqual(r.sign_up_slots[0].next_slots.map((s) => s.appointment_id), ['30', '31']);
+  assert.match(r.how_to_reach_them, /reserve_appointment_slot/);
+});
+
+test('what\'s new says when a teacher changed a due date, the points or the instructions', async () => {
+  let asg = { id: '5', name: 'Essay', due_at: inDays(5), points_possible: 10, description: '<p>Two pages.</p>' };
+  const c = await connect({ override: (m, p) => (p === '/courses' ? { body: [COURSES[0]] } : p === '/courses/11/assignments' ? { body: [asg] } : /activity_stream$/.test(p) ? { body: [] } : null) });
+  try {
+    const check = async (args = {}) => { c.built.canvas.cache.clear(); return json(await c.client.callTool({ name: 'diff_since_last_check', arguments: args })); };
+    assert.equal((await check()).changed_assignments, undefined, 'nothing to compare with the first time');
+    assert.equal((await check()).changed_assignments, undefined);
+    asg = { ...asg, due_at: inDays(2), points_possible: 20, description: '<p>Three pages.</p>' };
+    const [changed] = (await check()).changed_assignments;
+    assert.equal(changed.assignment, 'Essay');
+    assert.equal(changed.changes.length, 3);
+    assert.match(changed.changes.join(' '), /due.*→.*points.*10.*20.*instructions/s);
+    assert.equal((await check()).changed_assignments, undefined, 'told once');
+  } finally { await c.close(); }
+});
