@@ -55,7 +55,7 @@ test('--version and --help answer without starting the server', async () => {
 test('print-config shows a paste-ready snippet with placeholders', async () => {
   const claude = await run(['print-config', 'claude']);
   const json = JSON.parse(claude.out.slice(claude.out.indexOf('{'), claude.out.lastIndexOf('}') + 1));
-  assert.deepEqual(json.mcpServers.canvas.args.slice(-2), ['-y', 'canvas-lms-mcp-local']);
+  assert.deepEqual(json.mcpServers.canvas.args.slice(-3), ['-y', '--fetch-retries=0', 'canvas-lms-mcp-local@latest']);
   assert.equal(json.mcpServers.canvas.env.CANVAS_API_TOKEN, 'paste-your-canvas-token-here');
   const chatgpt = await run(['print-config', 'chatgpt', '--store', 'keychain']);
   assert.match(chatgpt.out, /\[mcp_servers\.canvas\.env\]\nCANVAS_BASE_URL = "https:\/\/yourschool\.instructure\.com"\nCANVAS_TOKEN_STORE = "keychain"/);
@@ -97,7 +97,7 @@ test('setup writes Canvas into each app, keeps other settings and backs them up'
     const cursor = JSON.parse(fs.readFileSync(path.join(dir, '.cursor', 'mcp.json'), 'utf8'));
     assert.ok(cursor.mcpServers.canvas);
 
-    const doc = await run(['doctor'], { env });
+    const doc = await run(['doctor', '--quick'], { env });
     assert.match(doc.out, /Claude Desktop: Canvas is set up/);
     assert.match(doc.out, /signed in as Alex Example/);
     assert.match(doc.out, /The token expires .* \(40 days\)/);
@@ -169,12 +169,12 @@ test('doctor shows each app\'s profile and warns when an app can\'t handle that 
     fs.mkdirSync(path.dirname(vscode), { recursive: true });
     const entry = (profile) => ({ servers: { canvas: { type: 'stdio', command: 'npx', args: ['-y', 'canvas-lms-mcp-local'], env: { CANVAS_BASE_URL: url, CANVAS_API_TOKEN: 'good-token-123', ...(profile ? { CANVAS_PROFILE: profile } : {}) } } } });
     fs.writeFileSync(vscode, JSON.stringify(entry()));
-    const big = await run(['doctor'], { env });
+    const big = await run(['doctor', '--quick'], { env });
     assert.match(big.out, /VS Code \(Copilot\).*Everything \(\d{3} tools\)/);
     assert.match(big.out, /128/, 'says why: VS Code stops at 128 tools');
     assert.match(big.out, /--profile core/);
     fs.writeFileSync(vscode, JSON.stringify(entry('core')));
-    const fine = await run(['doctor'], { env });
+    const fine = await run(['doctor', '--quick'], { env });
     assert.match(fine.out, /Core \(49 tools\)/);
     assert.doesNotMatch(fine.out, /128/);
   } finally {

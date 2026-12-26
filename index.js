@@ -34,7 +34,11 @@ function defaultDownloadDir() {
   return fs.existsSync(downloads) ? path.join(downloads, 'Canvas') : path.join(os.homedir(), 'Canvas downloads');
 }
 
-if (args.length) {
+if (Number(process.versions.node.split('.')[0]) < 18) {
+  // Said here, before anything newer loads and fails with a message only a programmer can read.
+  process.stderr.write(`Canvas needs a newer Node.js: this computer has ${process.versions.node}. Install the LTS version from https://nodejs.org, then restart your AI app.\n`);
+  process.exitCode = 1;
+} else if (args.length) {
   const { runCli } = await import('./cli.js');
   process.exitCode = await runCli(args);
 } else {

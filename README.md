@@ -88,7 +88,7 @@ No web server, no ports, nothing to keep running. Your AI app starts the server 
 **You need:** a Canvas account that lets you make a token, and for every way but the Claude extension, [Node.js 18+](https://nodejs.org) (22+ to read PDFs).
 
 ### 1. Create a Canvas access token
-In Canvas, go to **Account → Settings → Approved Integrations → + New Access Token**. Canvas only shows the token once, so copy it right away. Canvas makes student tokens stop working after about a month and emails you a week before. Then make a new one and put it in the same place (`setup` does that for you).
+In Canvas, go to **Account → Settings → Approved Integrations → + New Access Token**. Canvas only shows the token once, so copy it right away. Canvas makes student tokens stop working after about a month and emails you a week before. Then make a new one and run `npx canvas-lms-mcp-local token`: it puts the new token in every app that has Canvas.
 
 ### 2. Add it to your AI app
 
@@ -109,7 +109,7 @@ It's free, and you don't need Node.js or a terminal.
 npx canvas-lms-mcp-local setup
 ```
 
-It asks for your school's Canvas address and your token, checks they work, then adds Canvas to the apps you pick: **Claude Desktop, the ChatGPT desktop app, Claude Code, Cursor, VS Code, Windsurf, Gemini CLI and LM Studio**. Your old settings are backed up first. It can also keep the token in Windows Credential Manager, the macOS Keychain or the Linux keyring instead of in each app's settings file.
+It asks for your school's Canvas address and your token, checks they work, then adds Canvas to the apps you pick: **Claude Desktop, the ChatGPT desktop app, Claude Code, Cursor, VS Code, Windsurf, LM Studio, Google Antigravity, GitHub Copilot CLI, Zed and Gemini CLI**. For another app that uses an `mcpServers` file, add `--file <path>`. Your old settings are backed up first. It can also keep the token in Windows Credential Manager, the macOS Keychain or the Linux keyring instead of in each app's settings file.
 
 Afterwards, fully quit and reopen your app (the command tells you how for each one).
 </details>
@@ -125,7 +125,7 @@ Afterwards, fully quit and reopen your app (the command tells you how for each o
      "mcpServers": {
        "canvas": {
          "command": "npx",
-         "args": ["-y", "canvas-lms-mcp-local"],
+         "args": ["-y", "canvas-lms-mcp-local@latest"],
          "env": {
            "CANVAS_API_TOKEN": "your_token_here",
            "CANVAS_BASE_URL": "https://yourschool.instructure.com"
@@ -150,7 +150,7 @@ Afterwards, fully quit and reopen your app (the command tells you how for each o
    |---|---|
    | Name | `canvas` |
    | Command to launch | `cmd` |
-   | Arguments | `/c`, `npx`, `-y`, `canvas-lms-mcp-local` |
+   | Arguments | `/c`, `npx`, `-y`, `canvas-lms-mcp-local@latest` |
    | Environment variables | `CANVAS_API_TOKEN` = your token<br>`CANVAS_BASE_URL` = `https://yourschool.instructure.com` |
 
 3. Click **Save**, then start a **new chat**. Chats that were already open don't pick up new tools. If a normal chat doesn't show Canvas, try a **Codex** chat in the same app.
@@ -162,7 +162,7 @@ Afterwards, fully quit and reopen your app (the command tells you how for each o
 Register this command as a **stdio** MCP server named `canvas`, with `CANVAS_API_TOKEN` and `CANVAS_BASE_URL` set in its environment:
 
 ```bash
-npx -y canvas-lms-mcp-local
+npx -y canvas-lms-mcp-local@latest
 ```
 
 For Claude Code, `npx canvas-lms-mcp-local setup --apps claude-code` does it for you. Then check your client's MCP status to confirm it's connected.
@@ -173,7 +173,9 @@ Ask your assistant: **"What's due this week?"** If it can't find Canvas, ask it 
 
 Then try: *"Give me my daily briefing"*, *"What do I need on the rest of Biology to get a B?"*, *"Plan my study time for the next two weeks"* or *"Explain the Lab 4 assignment and its rubric."*
 
-If something isn't working, run **`npx canvas-lms-mcp-local doctor`**. It checks Node, each app's settings and your token, and says how to fix what it finds.
+If something isn't working, run **`npx canvas-lms-mcp-local doctor`**. It checks Node, each app's settings and your token, starts the server the way your app does, and says how to fix what it finds. `doctor --report` prints the same without your name, school or token, so you can paste it in a question.
+
+To take Canvas out again, see [Uninstall](#uninstall).
 
 <details>
 <summary><b>Prefer running from source?</b></summary>
@@ -205,7 +207,7 @@ Put settings in the `env` block of your config, as in step 2. If you run from so
 | `CANVAS_API_TOKEN_FILE` | | — | *Or* the path of a file that holds only the token |
 | `CANVAS_TOKEN_STORE` | | — | *Or* `keychain`: read the token from Windows Credential Manager, the macOS Keychain or the Linux keyring (`setup` saves it there) |
 | `CANVAS_BASE_URL` | Yes | — | e.g. `https://yourschool.instructure.com` |
-| `CANVAS_ALLOW_WRITES` | | `true` | `false` (or `0`, `no`, `off`) = nothing in Canvas can change. A value it can't read counts as `false`, and tools say so |
+| `CANVAS_ALLOW_WRITES` | | `true` | `personal` = only changes nobody else sees, such as planner notes and marking as read. `false` (or `0`, `no`, `off`) = nothing in Canvas can change. A value it can't read counts as `false`, and tools say so |
 | `CANVAS_PROFILE` | | `full` | Which tools to turn on, by name or number: see [Tool profiles](#tool-profiles). A value it can't read counts as `core`, and tools say what to fix |
 | `CANVAS_TOOLS` | | all | Only these tool groups or tools, e.g. `grades,planner,whoami` (for apps that struggle with many tools) |
 | `CANVAS_DISABLE_TOOLS` | | — | Leave out these tool groups or tools, e.g. `inbox,groups` |
@@ -214,6 +216,7 @@ Put settings in the `env` block of your config, as in step 2. If you run from so
 | `CANVAS_DOWNLOAD_DIR` | | `Downloads/Canvas` in your home folder | Where download tools save files. They can't save anywhere outside it |
 | `CANVAS_MAX_RESPONSE_CHARS` | | `100000` | Longest answer before it is trimmed |
 | `CANVAS_CHANGE_LOG` | | `on` | `off` stops keeping the list of what the server changed in Canvas (`get_change_log`). It keeps IDs only, never what you wrote |
+| `CANVAS_STATE_DIR` | | your settings folder | Where the server keeps the list of changes and when "what's new" was last checked |
 | `CANVAS_IP_FAMILY` | | both | `4` or `6` uses only that kind of address. Worth trying if new connections time out |
 
 \* One of `CANVAS_API_TOKEN`, `CANVAS_API_TOKEN_FILE` or `CANVAS_TOKEN_STORE`.
@@ -237,11 +240,11 @@ Some AI apps can only handle so many tools, and small local models do better wit
 - `CANVAS_TOOLS` and `CANVAS_DISABLE_TOOLS` narrow any profile further. They never add a tool the profile leaves out.
 - `essentials` and `readonly` never change anything in Canvas, even with `CANVAS_ALLOW_WRITES=true`. `CANVAS_ALLOW_WRITES=false` turns changes off in every profile.
 - Ask your AI app "which Canvas tools are switched off?": `search_tools` and `get_server_config` show the profile and how to switch.
-- Names other than `full` and `core` need version 1.4.0 or newer. An older version can't read them, so its tools stop and say what to fix. `npx` can keep running an old saved copy: if a new name doesn't work, use **Auto update** in the Installer Assistant, or delete the `_npx` folder inside npm's cache folder (`npm config get cache` shows where), then restart your AI app.
+- Names other than `full` and `core` need version 1.4.0 or newer. An older version can't read them, so its tools stop and say what to fix. If a new name doesn't work, restart your AI app: `npx` then gets the newest version.
 
 **Change which tools are on, app by app.** Use the name of the set you want in place of `study`, then restart the app.
 
-- **Claude Desktop, Cursor, VS Code, Windsurf, Gemini CLI, LM Studio:** add `"CANVAS_PROFILE": "study"` inside `"env"` in the `canvas` entry.
+- **Claude Desktop, Cursor, VS Code, Windsurf, LM Studio and most others:** add `"CANVAS_PROFILE": "study"` inside `"env"` in the `canvas` entry.
 - **ChatGPT desktop app:** add `CANVAS_PROFILE = "study"` under `[mcp_servers.canvas.env]` in `config.toml`, or in the app: **Settings → Plugins → MCPs**, edit **canvas**, **+ Add environment variable**.
 - **Claude Code:** `npx canvas-lms-mcp-local setup --apps claude-code --profile study`.
 - **Claude Desktop extension:** in Claude, **Settings → Desktop app → Manage** next to Extensions (**Settings → Extensions** in older versions), then **Canvas LMS → Which tools to turn on**.
@@ -323,14 +326,26 @@ Start with **`npx canvas-lms-mcp-local doctor`**: it checks everything below and
 | `spawn npx ENOENT` / "npx" not found | Install [Node.js](https://nodejs.org), then restart the app. On a Mac, run `npx canvas-lms-mcp-local setup` again: it writes the full path to `npx` and a `PATH` the app can use. If it still fails, use the full path as `command`, e.g. `"C:/Program Files/nodejs/npx.cmd"` on Windows or the output of `which npx` on a Mac, or use the Claude Desktop extension, which needs no Node.js |
 | The first start is slow | `npx` downloads the package the first time. Later starts are fast |
 | "CANVAS_API_TOKEN is not set" | Add it to the `env` block of the `canvas` entry in your config, or run `setup`. If you run from source, check that `.env` sits next to `index.js` and isn't named `.env.txt` |
-| "Your Canvas token was rejected" | Your token expired. Create a new one (step 1) and run `setup` again |
+| "Your Canvas token was rejected" | Your token expired. Create a new one (step 1) and run `npx canvas-lms-mcp-local token` |
 | Your app struggles with so many tools | Pick a smaller [tool profile](#tool-profiles), e.g. `CANVAS_PROFILE=essentials` (or `1`). `CANVAS_TOOLS` narrows it further, e.g. `grades,planner,assignments` |
 | "macOS didn't let this server open…" | macOS asks before an app may open Desktop, Documents or Downloads. Open **System Settings → Privacy & Security → Files and Folders**, find your AI app and turn that folder on, or set `CANVAS_DOWNLOAD_DIR` to another folder |
 | Reading works but uploads or new connections time out | `doctor`'s Network section times DNS and tests every connection. The server works around a slow DNS lookup by itself, so if a connection still fails, look for a VPN, proxy or firewall |
+| "The security certificate that came back isn't the real one" | Your school's network or an antivirus program inspects traffic. On Node.js 22.19 or newer the server trusts what Windows or macOS trusts, so update Node.js first. If it still fails, use another network, such as your phone's |
+| Your network needs a proxy | On Node.js 24 or newer, add `"NODE_USE_ENV_PROXY": "1"` and `"HTTPS_PROXY": "http://address:port"` to the `env` block |
 | Changes to the code don't take effect | Restart your AI app, because tool lists are loaded when it connects |
-| Where are the logs? | In your AI app's MCP log folder. Every line from this server starts with `[canvas-mcp]` |
+| Where are the logs? | `doctor` shows the last things that failed. Claude Desktop keeps the full log in `%APPDATA%\Claude\logs\mcp-server-canvas.log` on Windows and `~/Library/Logs/Claude/mcp-server-canvas.log` on a Mac. Every line from this server starts with `[canvas-mcp]` |
 
 **Known limits:** a student token can't reach admin endpoints, gradebook history, course analytics or quiz statistics. `smart_search` is a Canvas beta feature and often returns 404. Canvas doesn't let other apps add ePortfolio entries.
+
+## Uninstall
+
+```bash
+npx canvas-lms-mcp-local remove
+```
+
+It takes Canvas out of every app, and your token out of the backups and your computer's password store. Your other settings stay. Then delete the token in Canvas too: **Account → Settings → Approved Integrations**.
+
+By hand: delete the `canvas` entry from your AI app's settings, and the files named `….backup-…` next to them, because those can hold your token. For the Claude extension, remove it in **Settings → Desktop app → Extensions**. The list of changes stays in `%APPDATA%\canvas-lms-mcp` on Windows, `~/Library/Application Support/canvas-lms-mcp` on a Mac and `~/.config/canvas-lms-mcp` on Linux.
 
 ## License
 

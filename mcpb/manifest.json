@@ -27,7 +27,8 @@
         "CANVAS_BASE_URL": "${user_config.canvas_url}",
         "CANVAS_API_TOKEN": "${user_config.canvas_token}",
         "CANVAS_ALLOW_WRITES": "${user_config.allow_writes}",
-        "CANVAS_PROFILE": "${user_config.profile}"
+        "CANVAS_PROFILE": "${user_config.profile}",
+        "CANVAS_DOWNLOAD_DIR": "${user_config.download_dir}"
       }
     }
   },
@@ -59,8 +60,14 @@
     "profile": {
       "type": "string",
       "title": "Which tools to turn on",
-      "description": "full (every tool), or a smaller set: essentials, core, study, grades or readonly. A number from 1 to 6 works too. Fewer tools can help Claude pick the right one.",
+      "description": "full (every tool), or a smaller set: essentials, core, study, grades or readonly. A number from 1 to 6 works too. Fewer tools can help Claude pick the right one. Check the spelling: with a name it can't read, the tools stop and say so.",
       "default": "full",
+      "required": false
+    },
+    "download_dir": {
+      "type": "directory",
+      "title": "Download folder",
+      "description": "Where Claude saves course files. Leave it empty to use Canvas inside your Downloads folder.",
       "required": false
     }
   },

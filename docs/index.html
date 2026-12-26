@@ -307,7 +307,7 @@ details .tbl{margin-top:12px}
   "mcpServers": {
     "canvas": {
       "command": "npx",
-      "args": ["-y", "canvas-lms-mcp-local"],
+      "args": ["-y", "canvas-lms-mcp-local@latest"],
       "env": {
         "CANVAS_API_TOKEN": "your_token_here",
         "CANVAS_BASE_URL": "https://yourschool.instructure.com"
@@ -323,7 +323,7 @@ details .tbl{margin-top:12px}
           <tr><th>Box</th><th>What to type</th></tr>
           <tr><td>Name</td><td class="val"><button class="copy">Copy</button>canvas</td></tr>
           <tr><td>Command to launch</td><td class="val"><button class="copy">Copy</button>cmd</td></tr>
-          <tr><td>Arguments, one box each</td><td><code>/c</code> <code>npx</code> <code>-y</code> <code>canvas-lms-mcp-local</code></td></tr>
+          <tr><td>Arguments, one box each</td><td><code>/c</code> <code>npx</code> <code>-y</code> <code>canvas-lms-mcp-local@latest</code></td></tr>
           <tr><td>First environment variable</td><td class="val"><button class="copy">Copy</button>CANVAS_API_TOKEN</td></tr>
           <tr><td>Its value</td><td>Your token. It has a <code>~</code> in the middle, so double-clicking it selects only part: drag across all of it</td></tr>
           <tr><td>Second environment variable</td><td class="val"><button class="copy">Copy</button>CANVAS_BASE_URL</td></tr>
@@ -332,7 +332,7 @@ details .tbl{margin-top:12px}
         <p class="tip">Click <b>Save</b>, then start a <b>new chat</b>. Chats that were already open don't pick up new tools. If a normal chat doesn't show Canvas, try a <b>Codex</b> chat in the same app.</p>
       </div>
       <div class="panel" id="tab-code" hidden>
-<pre><button class="copy">Copy</button>npx -y canvas-lms-mcp-local</pre>
+<pre><button class="copy">Copy</button>npx -y canvas-lms-mcp-local@latest</pre>
         <p class="tip">Register this command as a <b>stdio</b> MCP server named <code>canvas</code>, with <code>CANVAS_API_TOKEN</code> and <code>CANVAS_BASE_URL</code> set in its environment.</p>
       </div>
       </details>
@@ -389,7 +389,7 @@ details .tbl{margin-top:12px}
       <ul>
         <li>Installs Node.js (and ngrok for Remote) if needed</li>
         <li>Checks your Canvas token</li>
-        <li>Adds Canvas to Claude Desktop, the ChatGPT desktop app, Cursor, VS Code, Windsurf, Gemini CLI, LM Studio and Claude Code, with a backup</li>
+        <li>Adds Canvas to Claude Desktop, the ChatGPT desktop app, Cursor, VS Code, Windsurf, LM Studio, Google Antigravity, GitHub Copilot CLI, Zed, Gemini CLI and Claude Code, with a backup</li>
         <li><b>Renew my token everywhere</b>: paste a new token once and every app gets it</li>
         <li>Checks what's already set up, so it never undoes another app's setup</li>
         <li>Remote: settings, a test run, and starting it when you sign in</li>
@@ -410,7 +410,7 @@ details .tbl{margin-top:12px}
     <tr><th>Variable</th><th>Default</th><th>Description</th></tr>
     <tr><td><code>CANVAS_API_TOKEN</code> <span class="tag">required</span></td><td>—</td><td>Your Canvas personal access token</td></tr>
     <tr><td><code>CANVAS_BASE_URL</code> <span class="tag">required</span></td><td>—</td><td>Your school's Canvas address</td></tr>
-    <tr><td><code>CANVAS_ALLOW_WRITES</code></td><td><code>true</code></td><td><code>false</code> = read-only mode</td></tr>
+    <tr><td><code>CANVAS_ALLOW_WRITES</code></td><td><code>true</code></td><td><code>false</code> = read-only mode; <code>personal</code> = only changes nobody else sees</td></tr>
     <tr><td><code>CANVAS_PROFILE</code></td><td><code>full</code></td><td>Which tools to turn on, by name or number (see below)</td></tr>
     <tr><td><code>CANVAS_CACHE_TTL</code></td><td><code>60</code></td><td>Response cache time in seconds</td></tr>
     <tr><td><code>CANVAS_TIMEZONE</code></td><td>system</td><td>Time zone for due-date math</td></tr>

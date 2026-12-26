@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { entryFor, writeEntry, restartFor, APPS } from '../lib/apps.js';
+import { entryFor, writeEntry, restartFor, APPS, NPX_ARGS } from '../lib/apps.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -18,7 +18,7 @@ test('on a Mac, each app gets the full path to npx and a PATH that starts with N
   for (const id of ['claude', 'cursor', 'vscode', 'windsurf', 'gemini', 'lmstudio', 'chatgpt']) {
     const e = entryFor(id, env, 'darwin', macNode);
     assert.equal(e.command, '/Users/sam/.nvm/versions/node/v22.11.0/bin/npx', id);
-    assert.deepEqual(e.args, ['-y', 'canvas-lms-mcp-local'], id);
+    assert.deepEqual(e.args, NPX_ARGS, id);
     assert.equal(e.env.PATH, '/Users/sam/.nvm/versions/node/v22.11.0/bin:/usr/bin:/bin:/usr/sbin:/sbin', id);
     assert.equal(e.env.CANVAS_API_TOKEN, 'made-up-token', id);
   }
@@ -28,12 +28,12 @@ test('on a Mac, each app gets the full path to npx and a PATH that starts with N
   assert.match(noNpx.env.PATH, /^\/usr\/local\/bin:/);
 });
 
-test('on Windows, the entries are exactly what they were', () => {
+test('on Windows, the entries name npx.cmd in full', () => {
   const win = { nodeDir: 'C:\\Program Files\\nodejs', exists: (p) => p === 'C:\\Program Files\\nodejs\\npx.cmd' };
-  assert.deepEqual(entryFor('claude', env, 'win32', win), { command: 'C:\\Program Files\\nodejs\\npx.cmd', args: ['-y', 'canvas-lms-mcp-local'], env });
-  assert.deepEqual(entryFor('cursor', env, 'win32', win), { command: 'cmd', args: ['/c', 'npx', '-y', 'canvas-lms-mcp-local'], env });
-  assert.deepEqual(entryFor('vscode', env, 'win32', win), { type: 'stdio', command: 'cmd', args: ['/c', 'npx', '-y', 'canvas-lms-mcp-local'], env });
-  assert.deepEqual(entryFor('chatgpt', env, 'win32', win), { command: 'cmd', args: ['/c', 'npx', '-y', 'canvas-lms-mcp-local'], startup_timeout_sec: 120, env });
+  assert.deepEqual(entryFor('claude', env, 'win32', win), { command: 'C:\\Program Files\\nodejs\\npx.cmd', args: NPX_ARGS, env });
+  assert.deepEqual(entryFor('cursor', env, 'win32', win), { command: 'cmd', args: ['/c', 'C:\\Program Files\\nodejs\\npx.cmd', ...NPX_ARGS], env });
+  assert.deepEqual(entryFor('vscode', env, 'win32', win), { type: 'stdio', command: 'cmd', args: ['/c', 'C:\\Program Files\\nodejs\\npx.cmd', ...NPX_ARGS], env });
+  assert.deepEqual(entryFor('chatgpt', env, 'win32', win), { command: 'cmd', args: ['/c', 'C:\\Program Files\\nodejs\\npx.cmd', ...NPX_ARGS], startup_timeout_sec: 120, tool_timeout_sec: 600, default_tools_approval_mode: 'writes', env });
 });
 
 test('restart steps use the right words on each system', () => {

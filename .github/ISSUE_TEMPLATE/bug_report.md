@@ -15,4 +15,4 @@ labels: bug
 ```
 ```
 
-**Environment:** OS, Node version, `CANVAS_PROFILE`, and whether you use one or two computers
+**Your setup:** paste what `npx canvas-lms-mcp-local doctor --report` prints. It leaves out your name, school and token
