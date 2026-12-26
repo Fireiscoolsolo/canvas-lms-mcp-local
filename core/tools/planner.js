@@ -148,14 +148,14 @@ export default function register(ctx) {
 
   tool({
     name: 'get_calendar_feed_url', group: P,
-    description: 'Your personal Canvas calendar feed link and how to subscribe to it in Google Calendar, Apple Calendar or Outlook, so Canvas deadlines show up there and stay updated.',
+    description: 'Your personal Canvas calendar feed link and how to subscribe to it in Google Calendar, Apple Calendar or Outlook, so Canvas deadlines show up there and stay updated. The link is private: whoever has it can see your calendar.',
     handler: async () => {
       const profile = await canvas.get('/users/self/profile', null, { ttl: 3600000 });
       const feed = profile?.calendar?.ics;
       if (!feed) return fail('Canvas did not return a calendar feed link for your account. Your school may have turned the feed off.');
       return ok({
         feed_url: feed,
-        keep_private: 'Anyone with this link can see your Canvas calendar, so do not share it.',
+        keep_private: 'Anyone with this link can see your Canvas calendar, so do not share it. It keeps working after you make a new token or delete the old one.',
         how_to_subscribe: {
           google_calendar: 'calendar.google.com > Other calendars (+) > From URL > paste the link > Add calendar. Google refreshes it every few hours.',
           apple_calendar: 'Calendar app > File > New Calendar Subscription > paste the link. On iPhone: Settings > Calendar > Accounts > Add Account > Other > Add Subscribed Calendar.',

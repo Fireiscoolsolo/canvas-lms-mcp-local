@@ -175,7 +175,7 @@ test('doctor shows each app\'s profile and warns when an app can\'t handle that 
     assert.match(big.out, /--profile core/);
     fs.writeFileSync(vscode, JSON.stringify(entry('core')));
     const fine = await run(['doctor', '--quick'], { env });
-    assert.match(fine.out, /Core \(49 tools\)/);
+    assert.match(fine.out, /Core \(51 tools\)/);
     assert.doesNotMatch(fine.out, /128/);
   } finally {
     server.close();

@@ -6,7 +6,7 @@ import { gradeShares, isWeighted } from '../grade-calculators.js';
 import { safeFileName } from '../shared.js';
 
 export default function register(ctx) {
-  const { folderLink, tool, canvas, ok, omitEmpty, fence, fenceProse, html2text, localize, relativeDue, iso, daysFromNow, sleep, COURSE, TOKEN, TZ, DOWNLOAD_DIR, activeCourses, me, parts, dueWork, calendarEvents, announcements, dayKey, addDays, state, BASE, saveDownload, downloadFolder, fail, friendly } = ctx;
+  const { folderLink, tool, canvas, ok, omitEmpty, fence, fenceProse, html2text, localize, relativeDue, iso, daysFromNow, sleep, COURSE, TOKEN, TZ, DOWNLOAD_DIR, activeCourses, me, parts, lettersOnly, dueWork, calendarEvents, announcements, dayKey, addDays, state, BASE, saveDownload, downloadFolder, courseFiles, checkpointDates, fail, friendly } = ctx;
 
   const N = 'planning';
   const today = () => dayKey(Date.now());
@@ -46,6 +46,56 @@ export default function register(ctx) {
         unread_announcements: news?.rows,
         unread_inbox_messages: unread?.unread_count ?? null,
       }));
+    },
+  });
+
+  // What list_open_work calls each piece of work, in the order the list shows them. The rest is done, or out of your hands.
+  const OPEN = ['redo asked for', 'missing', 'overdue', 'not handed in yet', 'to do outside Canvas', 'missing, and closed', 'overdue, and closed'];
+  function statusOf(asg, due, now) {
+    const s = asg.submission || {};
+    const past = due && Date.parse(due) < now;
+    const closed = (asg.lock_at && Date.parse(asg.lock_at) < now) ? ', and closed' : '';
+    if (s.excused) return 'excused';
+    if (s.redo_request) return 'redo asked for';
+    if (s.missing) return `missing${closed}`;
+    if (s.workflow_state === 'graded' && (s.score ?? s.grade ?? null) !== null) return 'graded';
+    if (s.submitted_at || s.workflow_state === 'graded') return s.late ? 'handed in late, waiting for a grade' : 'handed in, waiting for a grade';
+    if ((asg.submission_types || []).length && asg.submission_types.every((t) => t === 'on_paper' || t === 'none')) return past ? 'outside Canvas, not graded yet' : 'to do outside Canvas';
+    return past ? `overdue${closed}` : closed ? 'overdue, and closed' : 'not handed in yet';
+  }
+
+  tool({
+    name: 'list_open_work', group: N,
+    schema: { course_id: COURSE.optional().describe('Only this course. Leave empty for every active course.'), include_done: z.boolean().optional().describe('True to also list work that is handed in, graded or excused.') },
+    handler: async (a, { progress }) => {
+      const now = Date.now();
+      const part = parts();
+      const courses = a.course_id ? [await canvas.get(`/courses/${a.course_id}`, null, { ttl: 300000 })] : await activeCourses();
+      const marks = await part.read('what you ticked off', () => canvas.paginate('/planner/overrides', null, { max: 1000, ttl: 30000 }), []);
+      const ticked = new Set(marks.filter((o) => o.marked_complete).map((o) => String(o.assignment_id || (o.plannable_type === 'assignment' ? o.plannable_id : ''))));
+      const rows = [];
+      const counts = {};
+      let hidden = 0;
+      let started = 0;
+      await Promise.all(courses.map(async (c) => {
+        progress(started++, courses.length, `Reading the work in ${c.name || c.id}`);
+        for (const asg of await part.read(`assignments in ${c.name || c.id}`, () => canvas.paginate(`/courses/${c.id}/assignments`, { include: ['submission', 'checkpoints'], per_page: 100 }, { max: 500, ttl: 30000 }), [])) {
+          if (asg.submission_types?.includes('not_graded')) continue;
+          const dates = checkpointDates(asg);
+          const due = asg.due_at || dates.map((d) => d.due_at).sort().find((d, i, all) => Date.parse(d) >= now || i === all.length - 1);
+          const status = statusOf(asg, due, now);
+          const open = OPEN.includes(status);
+          if (open && ticked.has(String(asg.id))) { hidden++; continue; }
+          counts[status] = (counts[status] || 0) + 1;
+          if (!open && !a.include_done) continue;
+          rows.push({ title: asg.name, status, course: c.name, course_id: c.id, assignment_id: asg.id, due: friendly(due), due_at: due, due_dates: dates.length ? dates : undefined, opens: Date.parse(asg.unlock_at || 0) > now ? friendly(asg.unlock_at) : undefined, points: asg.points_possible, url: asg.html_url });
+        }
+      }));
+      progress(courses.length, courses.length);
+      const place = (r) => (OPEN.indexOf(r.status) + 1 || 99);
+      rows.sort((x, y) => place(x) - place(y) || Date.parse(x.due_at || '9999-01-01') - Date.parse(y.due_at || '9999-01-01'));
+      return ok(omitEmpty({ counts, ticked_off_by_you: hidden || undefined, could_not_check: part.list(), work: rows.slice(0, 100) }),
+        rows.length > 100 ? `Showing the first 100 of ${rows.length}. Name a course to see the rest.` : rows.length ? null : part.list() ? null : 'Nothing is open.');
     },
   });
 
@@ -105,11 +155,11 @@ export default function register(ctx) {
       const missing = [], ungraded = [], upcoming = [], graded = [], excused = [], outside = [];
       for (const s of subs) {
         const asg = s.assignment; if (!asg) continue;
-        const row = { assignment_id: asg.id, name: asg.name, points_possible: asg.points_possible, due_at: asg.due_at, due_in: relativeDue(asg.due_at), score: s.score, submission_id: s.id };
+        const row = { assignment_id: asg.id, name: asg.name, points_possible: asg.points_possible, due_at: asg.due_at, due_in: relativeDue(asg.due_at), score: s.score, grade: s.grade, submission_id: s.id };
         // Canvas decides what is missing: work done on paper, or with a grade that isn't out yet, is not.
         if (s.excused) excused.push(row);
         else if (s.missing) missing.push({ ...row, can_still_submit: !asg.lock_at || Date.parse(asg.lock_at) > now });
-        else if (s.workflow_state === 'graded' && s.score !== null) graded.push(row);
+        else if (s.workflow_state === 'graded' && (s.score ?? s.grade ?? null) !== null) graded.push(row);
         else if (s.submitted_at) ungraded.push(row);
         else if (!asg.due_at || new Date(asg.due_at) >= now) upcoming.push(row);
         else outside.push(row);
@@ -120,6 +170,7 @@ export default function register(ctx) {
         current_grade: { score: e.computed_current_score, letter: e.computed_current_grade },
         grade_if_nothing_more_is_handed_in: { score: e.computed_final_score, letter: e.computed_final_grade },
         counts: { graded: graded.length, missing: missing.length, submitted_awaiting_grade: ungraded.length, upcoming: upcoming.length, excused: excused.length, not_handed_in_online_and_not_graded_yet: outside.length },
+        letters_only: lettersOnly(subs),
         points_lost_to_missing: missing.reduce((s, m) => s + Number(m.points_possible || 0), 0),
         missing, submitted_awaiting_grade: ungraded,
         upcoming: upcoming.sort((x, y) => new Date(x.due_at || 8e15) - new Date(y.due_at || 8e15)).slice(0, 10),
@@ -349,7 +400,7 @@ export default function register(ctx) {
     name: 'download_all_course_files', group: N, local: true,
     schema: { course_id: COURSE, dest_dir: z.string().optional(), max_files: z.number().int().positive().optional().describe('Default 50'), content_types: z.array(z.string()).optional() },
     handler: async (a, { progress }) => {
-      const files = await canvas.paginate(`/courses/${a.course_id}/files`, { content_types: a.content_types }, { max: a.max_files || 50 });
+      const { rows: files, note } = await courseFiles(a.course_id, { content_types: a.content_types }, a.max_files || 50);
       const course = await canvas.get(`/courses/${a.course_id}`);
       const dir = downloadFolder(a.dest_dir || path.join(DOWNLOAD_DIR, String(course.course_code || course.id).replace(/[^\w.-]/g, '_')));
       // The course's own folders, so "Week 1/notes.pdf" and "Week 2/notes.pdf" don't end up side by side.
@@ -369,7 +420,7 @@ export default function register(ctx) {
         } catch (e) { failed.push({ file: f.display_name, error: e.message }); }
       }
       progress(files.length, files.length, 'Done');
-      return ok({ course: course.name, directory: dir, downloaded: saved.length, already_there: there || undefined, failed: failed.length, files: saved, failures: failed }, null, { links: saved.length ? [folderLink(dir, `${course.name} files`)] : [] });
+      return ok({ course: course.name, note: note || undefined, directory: dir, downloaded: saved.length, already_there: there || undefined, failed: failed.length, files: saved, failures: failed }, null, { links: saved.length ? [folderLink(dir, `${course.name} files`)] : [] });
     },
   });
 

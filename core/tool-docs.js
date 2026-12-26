@@ -6,7 +6,7 @@ const GENERIC = new Set(['Canvas ID (numeric string)', 'Canvas course ID', 'Max 
 
 // Shared explanations for parameters that appear on many tools.
 export const COMMON_PARAMS = {
-  course_id: 'Canvas course ID, a numeric string such as "12345". Get it from list_courses.',
+  course_id: 'Course ID such as "12345" (from list_courses), or the name or code of an active course, such as "Biology" or "BIO 101".',
   assignment_id: 'Assignment ID (numeric string). Get it from list_assignments or list_upcoming_assignments.',
   topic_id: 'Discussion topic ID (numeric string). Get it from list_topics.',
   entry_id: 'Discussion entry ID (numeric string). Get it from get_full_topic_view or list_entries.',
@@ -44,7 +44,7 @@ export const COMMON_PARAMS = {
   end_at: 'End time, ISO 8601, e.g. "2026-11-05T15:00:00-05:00".',
   description: 'Optional description text.',
   location_name: 'Optional location name, e.g. "Library room 2".',
-  course_ids: 'Course IDs (numeric strings) to include. Get them from list_courses.',
+  course_ids: 'Courses to include: IDs from list_courses, or names or codes of active courses.',
   type: 'Optional enrollment type filter, e.g. "StudentEnrollment".',
   include_concluded: 'If true, also include courses from finished terms.',
   include_assignments: 'If true, include each group\'s assignments in the result.',
@@ -77,7 +77,7 @@ export const TOOL_DOCS = {
   get_activity_stream_summary: { description: 'Get counts of unread activity by type (announcements, discussions, messages, submissions) across your courses. Read-only and very cheap. Call it before get_activity_stream to see whether the full stream is worth pulling.' },
   list_todo: { description: 'List Canvas\'s own to-do items for you: assignments waiting for your submission, and items to grade if you are an instructor. Read-only. For a date-bounded view use list_upcoming_assignments; for one course use list_todo_for_course.' },
   get_todo_count: { description: 'Get the number of items on your Canvas to-do list without fetching them. Read-only and cheap. Use list_todo to see the items.' },
-  list_upcoming_events: { description: 'List your upcoming calendar events and assignment due dates, using Canvas\'s own default window. Read-only. For a specific date range, use list_calendar_events.' },
+  list_upcoming_events: { description: 'List your upcoming calendar events and assignment due dates, for about the next 7 days (Canvas decides). Read-only. For a specific date range, use list_calendar_events.' },
   get_dashboard_cards: { description: 'Get the course cards on your Canvas dashboard, in dashboard order, with names, colors and links. Read-only. Use list_courses for every enrollment, including ones not on the dashboard.' },
   list_favorite_courses: { description: 'List the courses you have starred as favorites; these decide what appears on your dashboard. Read-only. Change them with add_favorite_course and remove_favorite_course.' },
   add_favorite_course: { description: 'Star a course as a favorite so it shows on your Canvas dashboard. Only affects your own view. Reverse with remove_favorite_course.' },
@@ -123,6 +123,7 @@ export const TOOL_DOCS = {
   get_late_policy: { description: 'Get a course\'s late policy: the percentage deducted per late interval, the lowest score a late penalty can reach, and the grade given for missing work. Read-only. For teachers: Canvas usually refuses students; assignment_brief quotes the syllabus instead.' },
   list_missing_submissions: { description: 'List every assignment Canvas has flagged as missing across all your courses, with due date, points and how overdue it is. Read-only. One call instead of looping over courses. list_overdue_assignments checks submission status course by course instead.' },
   list_upcoming_assignments: { description: 'List assignments and other planner items due in the next N days (default 7) across all active courses, soonest first. Read-only. Uses the same Planner feed as the Canvas dashboard; set include_completed to also show items already done.' },
+  list_open_work: { description: 'Everything you still owe in all your courses, in one list with one status each: missing, overdue, to redo or not handed in yet, plus how many are handed in, graded or excused. Read-only. Best answer to "what homework do I still have to do?". Leaves out what you ticked off in your To Do list. For the next days only, use list_upcoming_assignments.' },
   list_overdue_assignments: { description: 'List assignments past their due date that you have not submitted, checking each active course. Read-only. Slower than list_missing_submissions, which relies on Canvas\'s own missing flag, but catches items without that flag.' },
 
   // ---- submissions ----
@@ -176,8 +177,8 @@ export const TOOL_DOCS = {
   // ---- quizzes ----
   list_quizzes: { description: 'List Classic Quizzes in a course with due dates, time limits, allowed attempts and points. Read-only. For New Quizzes, use list_new_quizzes. This server never takes quizzes.' },
   get_quiz: { description: 'Get one Classic Quiz: instructions, time limit, allowed attempts, dates and when results are shown. Read-only. Instructions are fenced as untrusted. This server never takes quizzes.' },
-  get_my_quiz_submission: { description: 'Get your latest submission for a quiz: score, attempt number, state and timing. Read-only. Use list_my_quiz_submissions for every attempt.' },
-  list_my_quiz_submissions: { description: 'List all your attempts on a quiz with the score for each. Read-only. Use get_my_quiz_submission for just the latest.' },
+  get_my_quiz_submission: { description: 'Get your latest submission for a quiz: score, attempt number, state and timing. Read-only, but Canvas may hand in an attempt whose time ran out when it is looked at. Use list_my_quiz_submissions for every attempt.' },
+  list_my_quiz_submissions: { description: 'List all your attempts on a quiz with the score for each. Read-only, but Canvas may hand in an attempt whose time ran out when it is looked at. Use get_my_quiz_submission for just the latest.' },
   get_quiz_submission_time: { description: 'Get the time remaining and end time for an in-progress timed quiz attempt. Read-only. Needs the submission ID from get_my_quiz_submission.', params: { submission_id: 'Quiz submission ID (numeric string), from get_my_quiz_submission.' } },
   list_quiz_questions: { description: 'List a quiz\'s questions so you can review a completed, graded attempt. Read-only and never used to take a quiz. Canvas hides questions unless the instructor allows review, so this often returns a permission error or nothing.' },
   get_quiz_extensions: { description: 'Get the extra time or extra attempts your teacher gave you on a quiz (accommodations), and your own time limit with it. Read-only. Check it before a timed quiz.' },
@@ -243,6 +244,7 @@ export const TOOL_DOCS = {
   get_file_metadata: { description: 'Get details for one file: name, size, content type, created and updated dates, and download URL. Read-only. Use download_file to save it locally.' },
   get_file_public_url: { description: 'Get a temporary public download link for a file that works without logging in. Read-only, but anyone with the link can download the file until it expires.' },
   download_file: { description: 'Download one Canvas file and save it to local disk. Returns the saved path and size. Get file_id from list_course_files or list_my_files.' },
+  read_module: { description: 'Read a whole module or week at once: the text of its pages, files, assignments, discussions and quiz instructions, in order. Read-only. Name it as the course does, such as "Week 6". Best start for studying, summaries and practice questions. Long modules come in parts: call again with next_offset. For one file, use read_course_file.', params: { offset: 'Where to continue: next_offset from the last answer.', max_chars: 'How many characters to return at once. Default 30000, at most 100000.' } },
   read_course_file: {
     description: 'Read the text of a Canvas file so you can summarize it, quiz from it or answer questions about it. Read-only. Works with PDF, Word (.docx), PowerPoint (.pptx, including speaker notes), Excel (.xlsx), OpenDocument, RTF, e-books (.epub), Jupyter notebooks, captions, web pages and plain-text files up to 25 MB. Long files come back in parts: call again with next_offset. Scanned PDFs have no text. Get file_id from list_course_files or list_module_items.',
     params: {
