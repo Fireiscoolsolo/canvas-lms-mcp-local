@@ -15,21 +15,37 @@ img{border-radius:12px}
 a{color:#5b4bdb;font-weight:600}
 @media (prefers-color-scheme: dark){a{color:#8b7dff}}
 p{margin:10px 0}
-.muted{opacity:.75;font-size:.92rem}
+.muted{opacity:.8;font-size:.92rem}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:16px 0}
+.row a,.row button{font:600 1rem system-ui,-apple-system,Segoe UI,sans-serif;padding:11px 18px;border-radius:10px;border:1px solid currentColor;background:none;color:#5b4bdb;cursor:pointer;text-decoration:none}
+@media (prefers-color-scheme: dark){.row a,.row button{color:#a79cff}}
+code{overflow-wrap:anywhere;font-size:.85em}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
   <img src="../icon.png" alt="" width="64" height="64">
   <h1 id="title" style="font-size:1.4rem;margin:12px 0 6px">Your download is starting…</h1>
-  <p>If it doesn't start, <a id="direct" href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/releases/latest">download it here</a>.</p>
+  <div data-for="other" hidden>
+    <p>The app runs on a Windows PC or a Mac. It can't run on a phone, an iPad, a Chromebook or Linux, so send the link to your computer:</p>
+    <div class="row">
+      <button type="button" id="copy-link">Copy the link</button>
+      <a href="mailto:?subject=Canvas%20MCP%20Installer%20Assistant&amp;body=Open%20this%20on%20your%20computer%3A%20https%3A%2F%2Ffireiscoolsolo.github.io%2Fcanvas-lms-mcp-local%2Fdownload%2F">Email it to me</a>
+    </div>
+    <p class="muted">On Linux, <a href="../#terminal">set it up with one command</a> instead.</p>
+    <p class="muted">Downloading it for another computer? <a id="get-windows" href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/releases/latest">Windows</a> · <a id="get-mac" href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/releases/latest">Mac (beta)</a></p>
+  </div>
+  <p data-for="windows mac">If it doesn't start, <a id="direct" href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/releases/latest">download it here</a>.</p>
+  <p class="muted" id="check-first">Before you set it up: in Canvas, open <b>Account → Settings</b> and look for <b>+ New Access Token</b>. No button? Then your school has turned it off, and this won't work for you.</p>
   <p class="muted" data-for="windows">When it finishes, open it. If Windows says "Windows protected your PC", click <b>More info</b>, then <b>Run anyway</b>.</p>
   <div class="muted" data-for="mac" hidden>
     <p>When it finishes, open the <b>.dmg</b> and drag the app to <b>Applications</b>, then open it from there. It works on any Mac with macOS 13 or newer.</p>
     <p>The Mac version is a beta and isn't signed by Apple yet. The first time you open it, click <b>Done</b>, then open <b>System Settings → Privacy &amp; Security</b>, click <b>Open Anyway</b>, then <b>Open</b>, and type your Mac password.</p>
   </div>
-  <p class="muted">Need the other one? <a href="?os=windows">Windows</a> · <a href="?os=mac">Mac (beta)</a></p>
-  <p class="muted"><a href="../app/">About the app</a> · <a href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local">GitHub</a></p>
+  <p class="muted" id="check" hidden>Want to check the file? Its SHA-256 should be <code id="sha"></code></p>
+  <p class="muted" data-for="windows mac">Need the other one? <a href="?os=windows">Windows</a> · <a href="?os=mac">Mac (beta)</a></p>
+  <p class="muted"><a href="../app/">About the app</a> · <a href="../privacy/">Privacy</a> · <a href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local">GitHub</a></p>
 </main>
 <script src="../setup-app/pick.js"></script>
 <script>
@@ -37,13 +53,32 @@ p{margin:10px 0}
 (function () {
   var D = window.CanvasDownload;
   var system = D.systemFor(location.search, navigator);
-  document.querySelectorAll('[data-for]').forEach(function (el) { el.hidden = el.getAttribute('data-for') !== system; });
+  document.querySelectorAll('[data-for]').forEach(function (el) { el.hidden = el.getAttribute('data-for').split(' ').indexOf(system) < 0; });
+  if (system === 'other') {
+    document.getElementById('title').textContent = 'Open this on your computer';
+    var copy = document.getElementById('copy-link');
+    copy.addEventListener('click', function () {
+      navigator.clipboard.writeText('https://fireiscoolsolo.github.io/canvas-lms-mcp-local/download/')
+        .then(function () { copy.textContent = 'Copied'; }, function () { copy.textContent = 'Couldn\'t copy. Use the address bar'; });
+    });
+  }
   fetch('../setup-app/latest.json', { cache: 'no-store' })
     .then(function (r) { return r.json(); })
     .then(function (j) {
+      if (system === 'other') {
+        ['windows', 'mac'].forEach(function (s) {
+          var file = D.pickDownload(j, s);
+          if (file) document.getElementById('get-' + s).href = file.url;
+        });
+        return;
+      }
       var pick = D.pickDownload(j, system);
       if (!pick) return;
       document.getElementById('direct').href = pick.url;
+      if (pick.sha256) {
+        document.getElementById('sha').textContent = pick.sha256;
+        document.getElementById('check').hidden = false;
+      }
       location.replace(pick.url);
     })
     .catch(function () {});

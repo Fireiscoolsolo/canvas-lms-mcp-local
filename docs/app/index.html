@@ -13,29 +13,31 @@
 <meta property="og:url" content="https://fireiscoolsolo.github.io/canvas-lms-mcp-local/app/">
 <meta property="og:image" content="https://fireiscoolsolo.github.io/canvas-lms-mcp-local/app/img/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <style>
 :root{
+  --on-accent:#fff;
   --bg:#f9fafc; --surface:#ffffff; --surface-2:#eff2f7; --text:#151a23; --muted:#5e6878;
   --border:#e0e5ee; --accent:#5b4bdb; --accent-2:#2563eb; --accent-soft:#ecebff; --ok:#15803d;
   --shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px rgba(15,23,42,.06);
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
+    --on-accent:#0d1118;
     --bg:#0d1118; --surface:#151b25; --surface-2:#1b2330; --text:#e8eef8; --muted:#9aa6b8;
     --border:#263043; --accent:#8b7dff; --accent-2:#60a5fa; --accent-soft:#2a2650; --ok:#4ade80;
     --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35);
   }
 }
 :root[data-theme="dark"]{
+  --on-accent:#0d1118;
   --bg:#0d1118; --surface:#151b25; --surface-2:#1b2330; --text:#e8eef8; --muted:#9aa6b8;
   --border:#263043; --accent:#8b7dff; --accent-2:#60a5fa; --accent-soft:#2a2650; --ok:#4ade80;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35);
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 Inter,system-ui,-apple-system,Segoe UI,sans-serif;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,Segoe UI,sans-serif;-webkit-font-smoothing:antialiased}
 a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
 .wrap{max-width:1080px;margin:0 auto;padding:0 16px}
 nav{position:sticky;top:0;z-index:10;backdrop-filter:saturate(1.4) blur(12px);background:color-mix(in srgb,var(--bg) 82%,transparent);border-bottom:1px solid var(--border)}
@@ -47,7 +49,6 @@ nav .links{margin-left:auto;display:flex;gap:18px;align-items:center}
 nav .links a{color:var(--muted);font-size:.93rem;font-weight:500;white-space:nowrap}
 nav .links a:hover{color:var(--text);text-decoration:none}
 .theme{background:none;border:1px solid var(--border);color:var(--text);border-radius:8px;width:34px;height:34px;cursor:pointer;font-size:15px}
-@media (max-width:720px){nav .links a.hide-sm{display:none}nav .links{gap:14px}.brand span{display:none}}
 .hero{padding:72px 0 56px;text-align:center;position:relative;overflow:hidden}
 .hero::before{content:"";position:absolute;inset:-40% -10% auto;height:520px;background:radial-gradient(closest-side,var(--accent-soft),transparent);z-index:-1}
 .pill{display:inline-flex;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:6px 14px;font-size:.85rem;color:var(--muted)}
@@ -88,26 +89,38 @@ h2{font-size:clamp(1.6rem,3.4vw,2.2rem);letter-spacing:-.025em;margin:8px 0 12px
 .plan li::before{content:"✓";color:var(--ok);font-weight:800;margin-right:10px}
 .repo h3{display:flex;align-items:center;gap:10px}
 .repo .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+footer{border-top:1px solid var(--border);padding:36px 0;color:var(--muted);font-size:.9rem;text-align:center}
+.ico{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
+.btn.primary,.plan .badge:not(.alt),.step::before,.tabs button[aria-selected="true"],.host .st.on{color:var(--on-accent)}
+p a:not(.btn),li a,td a{text-decoration:underline}
+.skip{position:absolute;left:-9999px}
+.skip:focus{left:12px;top:12px;z-index:20;background:var(--surface);color:var(--text);padding:10px 16px;border-radius:8px;border:2px solid var(--accent)}
+.check-first{max-width:660px;margin:26px auto 0;padding:14px 18px;border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:10px;background:var(--surface);text-align:left;font-size:.95rem}
 details{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 18px;margin:10px 0}
 summary{cursor:pointer;font-weight:600}
 details p{color:var(--muted);margin:10px 0 2px}
-footer{border-top:1px solid var(--border);padding:36px 0;color:var(--muted);font-size:.9rem;text-align:center}
-.ico{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
+details .tbl{margin-top:12px}
+@media (max-width:720px){nav{position:static}nav .wrap{height:auto;flex-wrap:wrap;gap:6px 16px;padding-top:10px;padding-bottom:10px}nav .links{margin-left:0;flex-wrap:wrap;overflow:visible;gap:6px 16px}}
 </style>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Canvas MCP Installer Assistant","operatingSystem":"Windows 10, Windows 11, macOS 13 or newer","applicationCategory":"UtilitiesApplication","url":"https://fireiscoolsolo.github.io/canvas-lms-mcp-local/app/","description":"Connects Claude or the ChatGPT desktop app to your Canvas account, with pictures and a check after every step.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+</script>
 </head>
 <body>
+<a class="skip" href="#main">Skip to the page</a>
 
 <nav><div class="wrap">
-  <a class="brand" href="#"><img src="../icon.png" alt="" width="28" height="28"><span>Canvas MCP Installer Assistant</span></a>
+  <a class="brand" href="#"><img src="../icon-small.png" alt="" width="28" height="28"><span>Canvas MCP Installer Assistant</span></a>
   <div class="links">
     <a href="#features" class="hide-sm">Features</a>
     <a href="#pricing">Free vs $5</a>
     <a href="#faq" class="hide-sm">FAQ</a>
     <a href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local">GitHub</a>
-    <button class="theme" id="theme" aria-label="Toggle theme">◐</button>
+    <button class="theme" id="theme" aria-label="Dark mode" aria-pressed="false">◐</button>
   </div>
 </div></nav>
 
+<main id="main">
 <header class="hero"><div class="wrap">
   <span class="pill"><span>Free app for Windows and Mac · works with <b>Claude</b> and <b>ChatGPT</b></span></span>
   <h1>Canvas in your AI,<br><span class="grad">no terminal needed.</span></h1>
@@ -117,8 +130,11 @@ footer{border-top:1px solid var(--border);padding:36px 0;color:var(--muted);font
     <a class="btn" data-download data-os="mac" href="../download/?os=mac"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Download for Mac<span class="v"></span></a>
     <a class="btn" href="#features">See how it works</a>
   </div>
+  <p class="check-first" id="check-first"><b>Check this first.</b> In Canvas, open <b>Account → Settings</b> and look for <b>+ New Access Token</b>. No button? Then your school has turned it off for students, and this won't work for you.</p>
+  <p class="note"><b>Only use Claude Desktop?</b> The free <a href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/releases/latest/download/canvas-lms.mcpb">one-click Claude extension</a> is quicker, and you don't need this app for it. <a href="../#setup">How to add it</a>.</p>
   <p class="note">Windows 10 and 11, or macOS 13 and newer on any Mac. Free guides, with an optional $5 one-click setup. It isn't code-signed yet, so if Windows says "Windows protected your PC", click <b>More info</b>, then <b>Run anyway</b>. The Mac version is a beta: see <a href="#mac">Does it work on a Mac?</a> for opening it the first time.</p>
   <img class="shot" src="img/welcome.webp" width="1180" height="760" alt="The app's Welcome page: choose Local or Remote for Claude or ChatGPT, with things you can ask once it works">
+  <p class="note">AI can be wrong, so check grades and deadlines in Canvas before you rely on them.</p>
 </div></header>
 
 <section id="features"><div class="wrap">
@@ -139,7 +155,7 @@ footer{border-top:1px solid var(--border);padding:36px 0;color:var(--muted);font
     <div class="text">
       <h3>Every tool, explained in plain English</h3>
       <p>The Tool guide lists all 242 things your AI can do with your Canvas, with an example of what to ask for each. Search for grades, due dates, your inbox or quizzes, and copy a question straight into Claude or ChatGPT.</p>
-      <ul><li>Labels show what only reads and what changes something</li><li>Anything other people would see shows a preview first</li><li>A Prompt library of ready-made requests, like "Plan my week" or "Prep me for an exam"</li><li>One search box (Ctrl+K) finds any guide step, common problem or tool</li></ul>
+      <ul><li>Labels show what only reads and what changes something</li><li>Submitting, posting, messaging, uploading and deleting show a preview first</li><li>A Prompt library of ready-made requests, like "Plan my week" or "Prep me for an exam"</li><li>One search box (Ctrl+K) finds any guide step, common problem or tool</li></ul>
     </div>
     <img class="shot" src="img/tool-guide.webp" width="1180" height="760" loading="lazy" alt="The Tool guide searching for grades">
   </div>
@@ -204,7 +220,7 @@ footer{border-top:1px solid var(--border);padding:36px 0;color:var(--muted);font
 <section id="source"><div class="wrap">
   <div class="eyebrow">Open source</div>
   <h2>The servers are free and open source</h2>
-  <p class="sub">The app sets up one of two MIT-licensed servers. Prefer the terminal, or on a Mac? Follow their READMEs instead.</p>
+  <p class="sub">The app sets up one of two MIT-licensed servers. Prefer the terminal? Follow their READMEs instead.</p>
   <div class="compare">
     <div class="plan repo">
       <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Local Edition</h3>
@@ -223,34 +239,54 @@ footer{border-top:1px solid var(--border);padding:36px 0;color:var(--muted);font
   <div class="eyebrow">FAQ</div>
   <h2>Questions</h2>
   <details><summary>Is my Canvas token safe?</summary><p>The app only sends your token to your own school's Canvas, to check that it works, and saves it on your computer in the settings the server uses. There's no tracking or analytics. The servers it installs are open source on GitHub.</p></details>
+  <details><summary>What does the AI company see?</summary><p>Whatever you ask about. Your grades, assignments and messages go to the company behind your AI app, such as Anthropic or OpenAI. Your token isn't part of that, and nothing comes to me. The <a href="../privacy/">privacy page</a> lists who gets what.</p></details>
+  <details><summary>Do I have to pay for Claude or ChatGPT?</summary><div class="tbl"><table>
+      <tr><th>AI app</th><th>Plan</th><th>Edition</th></tr>
+      <tr><td>Claude on the web, on your computer and on your phone</td><td>Any plan. Free allows one custom connector, so remove another one first if you have it</td><td>Remote</td></tr>
+      <tr><td>Claude Desktop with the one-click extension</td><td>Claude's help page names no paid plan for it</td><td>Local</td></tr>
+      <tr><td>ChatGPT desktop app</td><td>Tried with Plus only</td><td>Local or Remote</td></tr>
+      <tr><td>chatgpt.com in your browser</td><td>Business, Enterprise and Edu workspaces only, and not on phones</td><td>Remote</td></tr>
+    </table></div>
+    <p>Checked in December 2026. AI companies change this often.</p></details>
+  <details><summary>Is this allowed?</summary><p>That's up to your school. Some schools don't allow personal Canvas tokens or outside tools, and your academic integrity rules still apply to what you do with AI. It can't take quizzes: that's blocked on purpose. Instructure, the company behind Canvas, hasn't approved this project, and has <a href="https://www.instructure.com/policies/canvas-api-policy">its own rules for tools that use Canvas</a>. It's for college students, 18 and over.</p></details>
+  <details><summary>How long does it keep working?</summary><p>Canvas makes student tokens stop after about a month, and emails you a week before. Then you make a new token. <b>Renew my token everywhere</b> puts it in every app at once ($5), or you replace it yourself with the free guide.</p></details>
+  <details><summary>What does the app change on my computer?</summary><p>It adds a Canvas entry to the settings of the AI apps you pick, and saves a copy of each settings file first. For Remote it also makes a settings folder, installs the server and ngrok, and sets it to start when you sign in. If Node.js is missing, it installs that. <b>Auto remove</b> takes Canvas out again.</p></details>
+  <details><summary>How can I check the download?</summary><p>The download page shows the file's SHA-256, a fingerprint you can compare with your copy. On Windows, <code>Get-FileHash</code> prints it, and on a Mac, <code>shasum -a 256</code>. The app itself isn't open source yet. The servers it installs are.</p></details>
   <details><summary>Windows says "Windows protected your PC". Is that normal?</summary><p>Yes. The app isn't code-signed yet, so Windows doesn't recognize it. Click <b>More info</b>, then <b>Run anyway</b>.</p></details>
   <details id="mac"><summary>Does it work on a Mac?</summary><p>Yes, as a beta: one download for Apple silicon and Intel Macs with macOS 13 or newer. It hasn't been tried on a real Mac yet, so please tell me how it goes. Open the <b>.dmg</b> and drag the app to <b>Applications</b>. It isn't signed by Apple yet, so the first time you open it, click <b>Done</b>, then open <b>System Settings → Privacy &amp; Security</b>, click <b>Open Anyway</b>, then <b>Open</b>, and type your Mac password.</p></details>
-  <details><summary>Which AI apps does it set up?</summary><p>Claude Desktop and the ChatGPT desktop app for the Local Edition. For the Remote Edition, Claude on the web, desktop and phone, and the ChatGPT desktop app.</p></details>
+  <details><summary>Which AI apps does it set up?</summary><p>For the Local Edition: Claude Desktop, the ChatGPT desktop app, Cursor, VS Code, Windsurf, Gemini CLI, LM Studio and Claude Code. For the Remote Edition: Claude on the web, desktop and phone, and the ChatGPT desktop app.</p></details>
   <details><summary>How do I remove it again?</summary><p>Open <b>Auto remove</b> in the app. It's free. It takes Canvas out of Claude Desktop or the ChatGPT app, or stops and uninstalls the Remote server, and backs up each settings file first.</p></details>
   <details><summary>Is this made by Instructure, Anthropic or OpenAI?</summary><p>No. It's an independent project that works with Canvas, Claude and ChatGPT.</p></details>
-  <details><summary>I'm stuck. Where do I get help?</summary><p>The app's Support tab has fixes for common problems and a button that copies your setup info with secrets hidden. You can also email <a href="mailto:fireiscoolsolo@gmail.com">fireiscoolsolo@gmail.com</a> or open an issue on <a href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/issues">GitHub</a>.</p></details>
+  <details><summary>I'm stuck. Where do I get help?</summary><p>The app's Support tab has fixes for common problems and a button that copies your setup info with secrets hidden. You can also email <a href="mailto:fireiscoolsolo@gmail.com">fireiscoolsolo@gmail.com</a> (never send me your token) or open an issue on <a href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/issues">GitHub</a>.</p></details>
 </div></section>
 
+</main>
+
 <footer><div class="wrap">
-  Not affiliated with Instructure, Anthropic or OpenAI · <a href="mailto:fireiscoolsolo@gmail.com">fireiscoolsolo@gmail.com</a> · <a href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local">Local Edition on GitHub</a> · <a href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-server">Remote Edition on GitHub</a>
+  Not affiliated with Instructure, Anthropic or OpenAI. Canvas is a trademark of Instructure, Inc. · <a href="../privacy/">Privacy</a> · <a href="mailto:fireiscoolsolo@gmail.com">fireiscoolsolo@gmail.com</a> · <a href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local">Local Edition on GitHub</a> · <a href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-server">Remote Edition on GitHub</a>
 </div></footer>
 
 <script src="../setup-app/pick.js"></script>
 <script>
 (function(){
   var root=document.documentElement, btn=document.getElementById('theme');
-  try{var s=localStorage.getItem('theme'); if(s) root.setAttribute('data-theme',s);}catch(e){}
+  function dark(){return (root.getAttribute('data-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))==='dark';}
+  btn.setAttribute('aria-pressed',dark());
   btn.addEventListener('click',function(){
-    var cur=root.getAttribute('data-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
-    var next=cur==='dark'?'light':'dark'; root.setAttribute('data-theme',next);
+    var next=dark()?'light':'dark'; root.setAttribute('data-theme',next); btn.setAttribute('aria-pressed',next==='dark');
     try{localStorage.setItem('theme',next);}catch(e){}
   });
+  // A link to a closed answer opens it.
+  function openAnswer(){var d=location.hash&&document.getElementById(location.hash.slice(1)); if(d&&d.tagName==='DETAILS') d.open=true;}
+  addEventListener('hashchange',openAnswer); openAnswer();
   // The download buttons always point at the newest installer for their system, from the same file the app checks
   // for updates. On a Mac, the Mac button is the main one.
   var D=window.CanvasDownload;
   if(D&&D.isMac(navigator)) document.querySelectorAll('[data-download]').forEach(function(a){
     a.classList.toggle('primary',a.getAttribute('data-os')==='mac');
   });
+  // A phone, tablet, Chromebook or Linux can't run it: leave the buttons on the download page, which says so.
+  if(D&&D.systemFor('',navigator)==='other') return;
   fetch('../setup-app/latest.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     document.querySelectorAll('[data-download]').forEach(function(a){
       var pick=D&&D.pickDownload(j,a.getAttribute('data-os'));

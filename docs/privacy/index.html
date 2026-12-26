@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy · Canvas MCP</title>
+<meta name="description" content="Who gets what when you use Canvas MCP Local, Remote or the Installer Assistant.">
+<link rel="icon" type="image/png" href="../favicon.png">
+<style>
+body{margin:0;background:#f9fafc;color:#151a23;font:16px/1.65 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 16px 64px}
+h1{font-size:2rem;letter-spacing:-.02em;margin:0 0 12px}
+h2{font-size:1.25rem;margin:36px 0 8px}
+a{color:#5b4bdb}
+.tbl{overflow-x:auto;border:1px solid #d5dbe6;border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;vertical-align:top;padding:11px 14px;border-bottom:1px solid #d5dbe6}
+tr:last-child td{border-bottom:0}
+@media (prefers-color-scheme: dark){body{background:#0d1118;color:#e8eef8}a{color:#a79cff}.tbl,th,td{border-color:#263043}}
+</style>
+</head>
+<body>
+<main>
+  <p><a href="../">Canvas MCP Local</a> · <a href="../app/">The app</a> · <a href="https://fireiscoolsolo.github.io/canvas-lms-mcp-server/">Canvas MCP Remote</a></p>
+  <h1>Privacy</h1>
+  <p>This covers the Local Edition, the Remote Edition, the Installer Assistant app and these websites.</p>
+  <p><b>The short version:</b> I don't run a server that sees your Canvas. There's no account, no ads and no tracking. Your data goes between your own computer, your school's Canvas and the AI app you picked.</p>
+
+  <h2>Who gets what</h2>
+  <div class="tbl"><table>
+    <tr><th>Who</th><th>What they get</th><th>When</th></tr>
+    <tr><td>Your school's Canvas</td><td>Your token, and each request made with it</td><td>Whenever your AI uses Canvas, and when a setup tool checks your token</td></tr>
+    <tr><td>The company behind your AI app, such as Anthropic or OpenAI</td><td>What you type, and everything Canvas MCP finds to answer it: grades, assignments, messages, names of teachers and classmates, and the text of files you ask about. Not your token. Their own privacy terms apply</td><td>Every time you ask about Canvas</td></tr>
+    <tr><td>npm, where the servers are downloaded from</td><td>Your internet address and which package you want</td><td>When the server is installed or updated, and with most Local setups each time your AI app starts it</td></tr>
+    <tr><td>GitHub</td><td>Your internet address</td><td>When you open these pages, download something, or the app looks for a new version of itself</td></tr>
+    <tr><td>nodejs.org and Microsoft's app installer (winget)</td><td>Your internet address</td><td>Only if the app installs Node.js or ngrok for you</td></tr>
+    <tr><td>ngrok or Cloudflare</td><td>Everything that passes between your AI app and your server goes through their tunnel, so they could technically see it. They also have the account you made with them</td><td>Remote Edition only</td></tr>
+    <tr><td>ntfy, Discord, Telegram, Slack, Teams or Pushover</td><td>The text of your alerts, such as a course name and a new grade. With ntfy, anyone who knows your topic name can read them</td><td>Remote Edition only, and only the one you turn on</td></tr>
+    <tr><td>Polar, which handles payments</td><td>Your email address and payment details when you buy. After that, your license key and your computer's name when you unlock the app, and the key again when the app checks it</td><td>Only if you buy the $5 version</td></tr>
+    <tr><td>Me</td><td>What you send me by email. If you buy a key, also your email address and the order. I never see your card, your token or your Canvas</td><td>Only if you write or buy</td></tr>
+  </table></div>
+
+  <h2>What stays on your computer</h2>
+  <ul>
+    <li>Your Canvas token, in your AI app's settings, your computer's password store, or the Remote server's <code>.env</code> file.</li>
+    <li>A list of what was changed in Canvas and when, with ID numbers only and never what you wrote. <code>CANVAS_CHANGE_LOG=off</code> turns it off.</li>
+    <li>Files you asked it to download, and copies of settings files from before they were changed.</li>
+    <li>For Remote, which apps are signed in and a history of logins.</li>
+  </ul>
+
+  <h2>How to stop it all</h2>
+  <p>In Canvas, open <b>Account → Settings</b> and delete the token. From then on, nothing here can reach your Canvas. To remove the rest, use <b>Auto remove</b> in the app, or remove the extension or the <code>canvas</code> entry from your AI app. To delete what your AI company has, use that company's own settings.</p>
+
+  <h2>Who it's for</h2>
+  <p>College students, 18 and over.</p>
+
+  <h2>Questions</h2>
+  <p>Write to <a href="mailto:fireiscoolsolo@gmail.com">fireiscoolsolo@gmail.com</a>. Never send me your token.</p>
+  <p>Last changed on December 26, 2026. Older versions are <a href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/commits/main/docs/privacy/index.html">on GitHub</a>. Not affiliated with Instructure, Anthropic or OpenAI. Canvas is a trademark of Instructure, Inc.</p>
+</main>
+</body>
+</html>

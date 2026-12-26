@@ -21,7 +21,7 @@
 [![Tests](https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/actions/workflows/test.yml/badge.svg)](https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/actions/workflows/test.yml)
 [![Free app for Windows and Mac](https://img.shields.io/badge/free%20app-Windows%20%7C%20Mac-5B4BDB)](https://fireiscoolsolo.github.io/canvas-lms-mcp-local/app/)
 [![Glama score](https://glama.ai/mcp/servers/Fireiscoolsolo/canvas-lms-mcp-local/badges/score.svg)](https://glama.ai/mcp/servers/Fireiscoolsolo/canvas-lms-mcp-local)
-[![GitHub stars](https://img.shields.io/github/stars/Fireiscoolsolo/canvas-lms-mcp-local?logo=github)](https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/stargazers)
+[![GitHub stars](https://img.shields.io/github/stars/Fireiscoolsolo/canvas-lms-mcp-local?logo=github)](https://github.com/Fireiscoolsolo/canvas-lms-mcp-local)
 [![Node.js](https://img.shields.io/badge/node-%E2%89%A518-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![MCP](https://img.shields.io/badge/MCP-stdio-2563EB)](https://modelcontextprotocol.io)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -32,7 +32,12 @@
 
 </div>
 
+> [!IMPORTANT]
+> **Check this first.** In Canvas, open **Account → Settings** and look for **+ New Access Token**. No button? Then your school has turned it off for students, and this won't work for you.
+
 > [!TIP]
+> **Only use Claude Desktop?** The free [one-click extension](#2-add-it-to-your-ai-app) is the quickest way: no Node.js and no terminal.
+>
 > **Skip the terminal.** The free **[Canvas MCP Installer Assistant](https://fireiscoolsolo.github.io/canvas-lms-mcp-local/app/)** sets this up in Claude Desktop, the ChatGPT desktop app and other AI apps with pictures and a check after every step, or does every step for you. For Windows, and for Mac as a beta. **[Download for Windows](https://fireiscoolsolo.github.io/canvas-lms-mcp-local/download/?os=windows)** · **[Download for Mac](https://fireiscoolsolo.github.io/canvas-lms-mcp-local/download/?os=mac)**
 
 <p align="center"><img src="https://fireiscoolsolo.github.io/canvas-lms-mcp-local/demo.svg" width="760" alt="Example chat: asking what score is needed on the final and what's due this week (sample data)"></p>
@@ -44,11 +49,13 @@
 | | **Local** (this repo) | [**Remote**](https://github.com/Fireiscoolsolo/canvas-lms-mcp-server) |
 |---|---|---|
 | Works with | Claude Desktop, the ChatGPT desktop app, Claude Code, Cursor, VS Code and other MCP clients **on this computer** | Any MCP client that supports remote servers, **on any device** |
-| When it runs | Only while your AI app is open, because the app starts it | Always on, in the background |
+| When it runs | Only while your AI app is open, because the app starts it | In the background, while one of your computers is on and online |
 | You need | Node.js and a Canvas token | Node.js, a Canvas token, an ngrok or Cloudflare account and a password |
 | Internet exposure | **None**: no port is opened | Public HTTPS address, password-protected |
 | Multiple computers | Install it separately on each one | Built-in automatic failover between computers |
-| Setup time | About 2 minutes with `setup`, or 5 by hand | About 15 minutes, plus about 5 per extra computer |
+| Setup time | About 5 minutes | About 20 minutes, plus about 10 per extra computer |
+
+**New to this? Start with Local.** Add Remote later if you miss it on your phone.
 
 ## Highlights
 
@@ -57,7 +64,7 @@
 - **Study plans**: `study_plan` spreads study time before each deadline around your calendar; `schedule_study_plan` puts it on your Canvas calendar
 - **Grade intelligence**: `final_grade_scenarios` (what you need for each letter, with group weights), `what_if_grade`, `grade_impact_ranking`, `calculate_gpa`
 - **Assignments**: `assignment_brief` gives the instructions, rubric, linked files and what the syllabus says about late work in one call
-- **Submissions, discussions and inbox**: submit, post and message, always after you confirm (apps that support it ask you directly)
+- **Submissions, discussions and inbox**: submit, post and message, with a preview first. Apps that can ask you directly always do; in others, the AI is told to ask you
 - **Content**: read lecture PDFs, Word docs and slides with `read_course_file`, plus pages, modules, captions and full course export
 - **Prompts and attachments**: one-click prompts like *Daily briefing*, *Start this assignment* and *Am I on track to pass?*, and attach a syllabus or assignment to a chat
 
@@ -78,15 +85,25 @@ No web server, no ports, nothing to keep running. Your AI app starts the server 
 >
 > Windows may show "Windows protected your PC" because the app isn't code-signed yet. Click **More info**, then **Run anyway**. The Mac version is a beta and isn't signed by Apple yet: the first time you open it, click **Done**, then **Open Anyway** in **System Settings → Privacy & Security**.
 
-**You need:** [Node.js 18+](https://nodejs.org) (22+ to read PDFs) and a Canvas account.
+**You need:** a Canvas account that lets you make a token, and for every way but the Claude extension, [Node.js 18+](https://nodejs.org) (22+ to read PDFs).
 
 ### 1. Create a Canvas access token
-In Canvas, go to **Account → Settings → Approved Integrations → + New Access Token**. Canvas only shows the token once, so copy it right away. Student tokens usually expire after 30–120 days.
+In Canvas, go to **Account → Settings → Approved Integrations → + New Access Token**. Canvas only shows the token once, so copy it right away. Canvas makes student tokens stop working after about a month and emails you a week before. Then make a new one and put it in the same place (`setup` does that for you).
 
 ### 2. Add it to your AI app
 
 <details open>
-<summary><b>Easiest: one command (Windows, macOS and Linux)</b></summary>
+<summary><b>Easiest: the one-click extension for Claude Desktop</b></summary>
+
+1. Download **[canvas-lms.mcpb](https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/releases/latest/download/canvas-lms.mcpb)**.
+2. Open it. If nothing happens, in Claude go to **Settings → Desktop app**, click **Manage** next to Extensions, then **Advanced settings → Install Extension…** and pick the file. In older versions it's **Settings → Extensions**.
+3. Click **Install**, then enter your school's Canvas address and your token when Claude asks.
+
+It's free, and you don't need Node.js or a terminal.
+</details>
+
+<details open>
+<summary><b>Any app: one command (Windows, macOS and Linux)</b></summary>
 
 ```bash
 npx canvas-lms-mcp-local setup
@@ -95,16 +112,6 @@ npx canvas-lms-mcp-local setup
 It asks for your school's Canvas address and your token, checks they work, then adds Canvas to the apps you pick: **Claude Desktop, the ChatGPT desktop app, Claude Code, Cursor, VS Code, Windsurf, Gemini CLI and LM Studio**. Your old settings are backed up first. It can also keep the token in Windows Credential Manager, the macOS Keychain or the Linux keyring instead of in each app's settings file.
 
 Afterwards, fully quit and reopen your app (the command tells you how for each one).
-</details>
-
-<details>
-<summary><b>Claude Desktop: one-click extension</b></summary>
-
-1. Download **`canvas-lms.mcpb`** from the [latest release](https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/releases/latest).
-2. Open it (double-click, or drag it into Claude Desktop's **Settings → Extensions**).
-3. Click **Install**, then enter your school's Canvas address and your token when Claude asks.
-
-The extension includes everything it needs, so you don't have to install Node.js for it.
 </details>
 
 <details>
@@ -146,7 +153,7 @@ The extension includes everything it needs, so you don't have to install Node.js
    | Arguments | `/c`, `npx`, `-y`, `canvas-lms-mcp-local` |
    | Environment variables | `CANVAS_API_TOKEN` = your token<br>`CANVAS_BASE_URL` = `https://yourschool.instructure.com` |
 
-3. Click **Save**, then start a **new chat**. Chats that were already open don't pick up new tools.
+3. Click **Save**, then start a **new chat**. Chats that were already open don't pick up new tools. If a normal chat doesn't show Canvas, try a **Codex** chat in the same app.
 </details>
 
 <details>
@@ -162,7 +169,7 @@ For Claude Code, `npx canvas-lms-mcp-local setup --apps claude-code` does it for
 </details>
 
 ### 3. Try it
-Ask your assistant: **"Run test_connection."** It checks your identity, courses, planner, inbox and missing submissions, and reports any features your school has disabled.
+Ask your assistant: **"What's due this week?"** If it can't find Canvas, ask it to **run test_connection**. That checks your identity, courses, planner, inbox and missing submissions, and reports any features your school has disabled.
 
 Then try: *"Give me my daily briefing"*, *"What do I need on the rest of Biology to get a B?"*, *"Plan my study time for the next two weeks"* or *"Explain the Lab 4 assignment and its rubric."*
 
@@ -237,7 +244,7 @@ Some AI apps can only handle so many tools, and small local models do better wit
 - **Claude Desktop, Cursor, VS Code, Windsurf, Gemini CLI, LM Studio:** add `"CANVAS_PROFILE": "study"` inside `"env"` in the `canvas` entry.
 - **ChatGPT desktop app:** add `CANVAS_PROFILE = "study"` under `[mcp_servers.canvas.env]` in `config.toml`, or in the app: **Settings → Plugins → MCPs**, edit **canvas**, **+ Add environment variable**.
 - **Claude Code:** `npx canvas-lms-mcp-local setup --apps claude-code --profile study`.
-- **Claude Desktop extension:** in Claude, **Settings → Extensions → Canvas LMS → Which tools to turn on**.
+- **Claude Desktop extension:** in Claude, **Settings → Desktop app → Manage** next to Extensions (**Settings → Extensions** in older versions), then **Canvas LMS → Which tools to turn on**.
 - **Remote server:** `CANVAS_PROFILE=study` in `.env`, then `canvas-lms-mcp-remote restart`. Or `canvas-lms-mcp-remote profile study`.
 
 **Which profile for which app.** These limits were checked in November 2026 and can change.
@@ -289,6 +296,7 @@ Apps that support MCP prompts and resources, such as Claude Desktop, show them i
 - **Confirmation gate:** tools that send, submit, post, upload or delete need confirmation. Apps that can ask you directly always do, and nothing the AI sends can skip that. Other apps get a preview and a one-time token that only works for that exact request, for 5 minutes. The token can't prove you agreed, so keep your AI app's own "ask before running" setting on for these tools.
 - **Prompt-injection fencing:** text other people wrote (posts, messages, comments, rubric notes) is wrapped in `<<<CANVAS_CONTENT>>>` markers and labelled as untrusted.
 - **Your token stays private:** every request is checked, so it can only go to your school's Canvas. It's never written to logs, and can live in your system's password store instead of a config file.
+- **Your AI app sees what you ask about:** your grades, assignments and messages go to the company behind your AI app, such as Anthropic or OpenAI. Your token doesn't. The [privacy page](https://fireiscoolsolo.github.io/canvas-lms-mcp-local/privacy/) lists who gets what.
 - **Safe downloads:** files only go in your download folder, never replace another file, and have their names cleaned.
 - **Private files stay private:** uploads refuse `.env` files, keys, sign-in files, and the folders where browsers and AI apps keep their data.
 - **No quiz-taking:** quiz attempt endpoints are deliberately not included, and writes to them are refused for every tool, however the address is written.
@@ -297,8 +305,11 @@ Apps that support MCP prompts and resources, such as Claude Desktop, show them i
 
 ## Responsible use
 
-This is a study and organization tool. It helps you see deadlines, understand your grades and plan your week. It never takes quizzes, and nothing is sent or submitted until you've confirmed it.
+This is a study and organization tool. It helps you see deadlines, understand your grades and plan your week. It never takes quizzes, and submitting, posting, messaging, uploading and deleting show a preview first.
 
+- **AI can be wrong.** Check grades and deadlines in Canvas before you rely on them.
+- It's for college students, 18 and over: Claude is for adults only, and ChatGPT needs a parent's OK if you're under 18.
+- Instructure, the company behind Canvas, hasn't approved this project, and has [its own rules for tools that use Canvas](https://www.instructure.com/policies/canvas-api-policy).
 - Follow your school's academic integrity and acceptable-use policies. Some schools restrict personal API tokens or third-party tools.
 - Want to be sure nothing in Canvas changes? Set `CANVAS_ALLOW_WRITES=false` for read-only mode. Downloads still work, into your download folder.
 
@@ -323,4 +334,4 @@ Start with **`npx canvas-lms-mcp-local doctor`**: it checks everything below and
 
 ## License
 
-[MIT](LICENSE). This project isn't affiliated with Instructure.
+[MIT](LICENSE). Not affiliated with Instructure, Anthropic or OpenAI. Canvas is a trademark of Instructure, Inc.
