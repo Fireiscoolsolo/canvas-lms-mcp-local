@@ -43,6 +43,10 @@ code{background:rgba(127,127,127,.15);padding:1px 5px;border-radius:5px;overflow
     <tr id="slow"><td>The first start is slow</td><td>The server downloads itself the first time. Later starts are fast</td></tr>
     <tr id="limits"><td>You reach your AI app's usage limit quickly</td><td>Switch on <a href="../#profiles">a smaller set of tools</a>, such as <code>essentials</code></td></tr>
     <tr id="windows"><td>Windows says "Windows protected your PC"</td><td>The app isn't code-signed yet. Click <b>More info</b>, then <b>Run anyway</b>. You can check the file first: the download page shows its fingerprint</td></tr>
+    <tr id="smart-app-control"><td>Windows says Smart App Control blocked the app, with no <b>Run anyway</b></td><td>Leave that protection on. Use <a href="../#terminal">the one command</a> or the Claude extension instead: they do the same job</td></tr>
+    <tr id="school-account"><td>Your Claude or ChatGPT account is from your school</td><td>Your school decides which tools it may use, so adding Canvas can be blocked there. Your own account has no such limit</td></tr>
+    <tr id="free-canvas"><td>You use a free Canvas account, not your school's</td><td>Free for Teacher and Canvas Lite accounts can't make tokens any more, so this can't reach them</td></tr>
+    <tr id="intel-mac"><td>You use the ChatGPT app on a Mac with an Intel chip</td><td>OpenAI stops supporting it on January 15, 2027. Claude Desktop is the safer choice there</td></tr>
     <tr id="phone"><td>It doesn't work on a phone, iPad or Chromebook</td><td>The server needs a Windows, Mac or Linux computer. With <a href="https://fireiscoolsolo.github.io/canvas-lms-mcp-server/">Remote</a> on that computer, you can ask from your phone</td></tr>
     <tr id="offline"><td>Remote stopped working on your phone</td><td>The computer that runs it has to be on, awake and online. On it, run <code>canvas-lms-mcp-remote doctor</code> from your settings folder</td></tr>
     <tr id="ngrok-old"><td><code>ERR_NGROK_121</code></td><td>Your ngrok is too old. Run <code>ngrok update</code></td></tr>

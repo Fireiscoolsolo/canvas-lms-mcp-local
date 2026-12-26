@@ -18,6 +18,7 @@ All notable changes to `canvas-lms-mcp-local`. The tools are shared with the Rem
 - **Two schools side by side.** `setup --name college` adds a second Canvas next to the first. `token`, `remove` and `print-config` take `--name` too.
 - **New commands.** `token` replaces only the token, everywhere Canvas is set up. `remove` takes Canvas out of every app and out of the backups. `doctor --report` makes a report you can paste in public.
 - **`setup` knows more apps and cases:** GitHub Copilot, Zed and Antigravity, a second copy of Claude Desktop, tokens in files, and settings with comments, which it leaves alone.
+- Devin Desktop, which used to be Windsurf, is found in its new folder.
 - A `Dockerfile`, for people who prefer that.
 
 ### Fixed

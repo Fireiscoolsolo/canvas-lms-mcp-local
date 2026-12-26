@@ -14,6 +14,22 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const env = { CANVAS_BASE_URL: 'https://canvas.example.edu', CANVAS_API_TOKEN: 'made-up-token' };
 const macNode = { nodeDir: '/Users/sam/.nvm/versions/node/v22.11.0/bin', exists: (p) => p === '/Users/sam/.nvm/versions/node/v22.11.0/bin/npx' };
 
+test('Devin Desktop, which was Windsurf, is found by its own folder, and by the old one while that is still there', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canvas-devin-'));
+  const names = ['HOME', 'USERPROFILE', 'APPDATA'];
+  const before = names.map((n) => process.env[n]);
+  try {
+    process.env.HOME = dir; process.env.USERPROFILE = dir; process.env.APPDATA = path.join(dir, 'Roaming');
+    const own = process.platform === 'win32' ? path.join(dir, 'Roaming', 'devin', 'mcp_config.json') : path.join(dir, '.config', 'devin', 'mcp_config.json');
+    assert.deepEqual(APPS.windsurf.files(), [own]);
+    fs.mkdirSync(path.join(dir, '.codeium', 'windsurf'), { recursive: true });
+    assert.deepEqual(APPS.windsurf.files(), [path.join(dir, '.codeium', 'windsurf', 'mcp_config.json')], 'it reads that one too, so Canvas is never in twice');
+  } finally {
+    names.forEach((n, i) => { if (before[i] === undefined) delete process.env[n]; else process.env[n] = before[i]; });
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('on a Mac, each app gets the full path to npx and a PATH that starts with Node\'s folder', () => {
   for (const id of ['claude', 'cursor', 'vscode', 'windsurf', 'gemini', 'lmstudio', 'chatgpt']) {
     const e = entryFor(id, env, 'darwin', macNode);

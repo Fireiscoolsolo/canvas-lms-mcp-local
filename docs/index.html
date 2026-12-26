@@ -395,7 +395,7 @@ details .tbl{margin-top:12px}
       <ul>
         <li>Installs Node.js (and ngrok for Remote) if needed</li>
         <li>Checks your Canvas token</li>
-        <li>Adds Canvas to Claude Desktop, the ChatGPT desktop app, Cursor, VS Code, Windsurf, LM Studio, Google Antigravity, GitHub Copilot CLI, Zed, Gemini CLI and Claude Code, with a backup</li>
+        <li>Adds Canvas to Claude Desktop, the ChatGPT desktop app, Cursor (now Grok Build), VS Code, Devin Desktop (Windsurf), LM Studio, Google Antigravity, GitHub Copilot CLI, Zed, Gemini CLI and Claude Code, with a backup</li>
         <li><b>Renew my token everywhere</b>: paste a new token once and every app gets it</li>
         <li>Checks what's already set up, so it never undoes another app's setup</li>
         <li>Remote: settings, a test run, and starting it when you sign in</li>
@@ -438,7 +438,7 @@ details .tbl{margin-top:12px}
   <!-- profiles:end -->
   <p class="sub" style="margin-top:18px"><b>Change which tools are on, app by app.</b> Use the name of the set you want in place of <code>study</code>, then restart the app.</p>
   <ul class="sub">
-    <li><b>Claude Desktop, Cursor, VS Code, Windsurf, Gemini CLI, LM Studio:</b> add <code>"CANVAS_PROFILE": "study"</code> inside <code>"env"</code> in the <code>canvas</code> entry.</li>
+    <li><b>Claude Desktop, Cursor, VS Code, Devin Desktop (Windsurf), Gemini CLI, LM Studio:</b> add <code>"CANVAS_PROFILE": "study"</code> inside <code>"env"</code> in the <code>canvas</code> entry.</li>
     <li><b>ChatGPT desktop app:</b> add <code>CANVAS_PROFILE = "study"</code> under <code>[mcp_servers.canvas.env]</code> in <code>config.toml</code>, or in the app: Settings → Plugins → MCPs, edit canvas, + Add environment variable.</li>
     <li><b>Claude Code:</b> <code>npx canvas-lms-mcp-local setup --apps claude-code --profile study</code></li>
     <li><b>Claude Desktop extension:</b> in Claude, <b>Settings → Desktop app → Manage</b> next to Extensions (<b>Settings → Extensions</b> in older versions), then Canvas MCP (Canvas LMS in older versions) → Which tools to turn on.</li>

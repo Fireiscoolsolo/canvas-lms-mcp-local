@@ -102,7 +102,7 @@ npx canvas-lms-mcp-local setup
 
 Type the whole name, with `-local` at the end: `canvas-lms-mcp` without it is somebody else's project.
 
-It asks for your school's Canvas address and your token, checks they work, then adds Canvas to the apps you pick: **Claude Desktop, the ChatGPT desktop app, Claude Code, Cursor, VS Code, Windsurf, LM Studio, Google Antigravity, GitHub Copilot CLI, Zed and Gemini CLI**. For another app that uses an `mcpServers` file, add `--file <path>`. Your old settings are backed up first. It can also keep the token in Windows Credential Manager, the macOS Keychain or the Linux keyring instead of in each app's settings file.
+It asks for your school's Canvas address and your token, checks they work, then adds Canvas to the apps you pick: **Claude Desktop, the ChatGPT desktop app, Claude Code, Cursor (now Grok Build), VS Code, Devin Desktop (Windsurf), LM Studio, Google Antigravity, GitHub Copilot CLI, Zed and Gemini CLI**. For another app that uses an `mcpServers` file, add `--file <path>`. Your old settings are backed up first. It can also keep the token in Windows Credential Manager, the macOS Keychain or the Linux keyring instead of in each app's settings file.
 
 Afterwards, fully quit and reopen your app (the command tells you how for each one).
 </details>
@@ -276,7 +276,7 @@ Some AI apps can only handle so many tools, and small local models do better wit
 
 **Change which tools are on, app by app.** Use the name of the set you want in place of `study`, then restart the app.
 
-- **Claude Desktop, Cursor, VS Code, Windsurf, LM Studio and most others:** add `"CANVAS_PROFILE": "study"` inside `"env"` in the `canvas` entry.
+- **Claude Desktop, Cursor, VS Code, Devin Desktop (Windsurf), LM Studio and most others:** add `"CANVAS_PROFILE": "study"` inside `"env"` in the `canvas` entry.
 - **ChatGPT desktop app:** add `CANVAS_PROFILE = "study"` under `[mcp_servers.canvas.env]` in `config.toml`, or in the app: **Settings → Plugins → MCPs**, edit **canvas**, **+ Add environment variable**.
 - **Claude Code:** `npx canvas-lms-mcp-local setup --apps claude-code --profile study`.
 - **Claude Desktop extension:** in Claude, **Settings → Desktop app → Manage** next to Extensions (**Settings → Extensions** in older versions), then **Canvas MCP** (**Canvas LMS** in older versions) **→ Which tools to turn on**.
@@ -287,7 +287,7 @@ Some AI apps can only handle so many tools, and small local models do better wit
 | AI app | Limit on tools | Suggested profile |
 |---|---|---|
 | VS Code with Copilot | 128 in one chat request ([VS Code docs](https://code.visualstudio.com/docs/agents/run/tools)) | `core` |
-| Windsurf | 100 in total, as its docs have long said ([docs](https://docs.devin.ai/desktop/cascade/mcp)) | `core` |
+| Devin Desktop (Windsurf) | 100 in total, as its docs have long said ([docs](https://docs.devin.ai/desktop/cascade/mcp)) | `core` |
 | Cursor | Older docs said only the first 40 reach the agent ([forum](https://forum.cursor.com/t/tools-limited-to-40-total/67976)) | `essentials` |
 | LM Studio | No number, but small local models run out of room with many tools ([LM Studio docs](https://lmstudio.ai/docs/app/mcp)) | `essentials` |
 | Claude Code | No fixed limit: tool search loads tools only when needed ([docs](https://code.claude.com/docs/en/mcp)) | `full` |
