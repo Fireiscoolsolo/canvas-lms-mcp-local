@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { addDays } from './format.js';
 import { CanvasError, fetchWithRetry, hostOf, refuseBlocked } from './canvas-client.js';
 
 const TRANSFER_TIMEOUT_MS = 10 * 60000;
@@ -308,7 +309,84 @@ export function createShared({ canvas, cfg, dates, fileLink = localFileLink, fet
   }
 
   async function activeCourses(max = 40) {
-    return canvas.paginate('/courses', { enrollment_state: 'active', include: ['term'] }, { max, ttl: 300000 });
+    return canvas.paginate('/courses', { enrollment_state: 'active', include: ['term', 'total_scores'] }, { max, ttl: 300000 });
+  }
+
+  const me = () => canvas.get('/users/self', null, { ttl: 3600000 });
+
+  /**
+   * For answers put together from several requests. read() runs one part: if Canvas refuses only that part, the answer
+   * says so in could_not_check and goes on with `instead`. A problem that hits every part, such as a rejected token or
+   * no connection, is thrown, because "nothing due" would be a wrong answer.
+   */
+  function parts() {
+    const failed = new Set();
+    return {
+      async read(what, run, instead = null) {
+        try { return await run(); } catch (e) {
+          if (!e.status || e.code === 'TOKEN') throw e;
+          failed.add(what);
+          return instead;
+        }
+      },
+      list: () => (failed.size ? [...failed] : undefined),
+    };
+  }
+
+  /** One To Do item in the same words for every tool. `open` means the student still has something to do. */
+  function plannerItem(i) {
+    const p = i.plannable || {};
+    const s = i.submissions || {};
+    const url = i.html_url && (/^https?:/i.test(i.html_url) ? i.html_url : `${cfg.base}${i.html_url}`);
+    return {
+      type: i.plannable_type, id: i.plannable_id, title: String(p.title || p.name || '(untitled)'),
+      course: i.context_name, course_id: i.course_id === undefined || i.course_id === null ? undefined : String(i.course_id),
+      due_at: p.due_at || p.todo_date || undefined, points: p.points_possible ?? undefined, url: url || undefined,
+      redo: Boolean(s.redo_request),
+      open: Boolean(s.redo_request) || !(s.submitted || s.excused || s.graded || i.planner_override?.marked_complete),
+      raw: i,
+    };
+  }
+
+  /**
+   * Work with a due date from now (or from the start of today) to the end of the day `days` from today, soonest first.
+   * Canvas's own "incomplete" filter keeps excused and graded work, so `open` is checked here.
+   */
+  async function dueWork({ days, all = false, wholeToday = false, course_id: courseId, max = 300, ttl = 30000 }) {
+    const today = dates.dayKey(Date.now());
+    const items = await canvas.paginate('/planner/items', {
+      ...dates.dayRange(today, addDays(today, days)), filter: all ? undefined : 'incomplete_items',
+      context_codes: courseId ? [`course_${courseId}`] : undefined,
+    }, { max, ttl });
+    const names = new Map((await activeCourses().catch(() => [])).map((c) => [String(c.id), c.name]));
+    return items.map(plannerItem).map((i) => ({ ...i, course: names.get(i.course_id) || i.course }))
+      .filter((i) => i.due_at && (all || i.open) && (wholeToday || Date.parse(i.due_at) >= Date.now()))
+      .sort((x, y) => Date.parse(x.due_at) - Date.parse(y.due_at));
+  }
+
+  /** Calendar events from your own calendar and your courses. Canvas reads at most 10 calendars a request. */
+  async function calendarEvents({ from, to, type = 'event', courseIds, max = 500, ttl = 60000 }) {
+    const ids = courseIds?.length ? courseIds : (await activeCourses()).map((c) => c.id);
+    const codes = [...(courseIds?.length ? [] : [`user_${(await me()).id}`]), ...ids.map((id) => `course_${id}`)];
+    const found = new Map();
+    for (let i = 0; i < codes.length; i += 10) {
+      for (const e of await canvas.paginate('/calendar_events', { type, ...dates.dayRange(from, to), context_codes: codes.slice(i, i + 10) }, { max, ttl })) found.set(String(e.id), e);
+    }
+    return [...found.values()].sort((x, y) => Date.parse(x.start_at || 0) - Date.parse(y.start_at || 0));
+  }
+
+  /** Announcements of several courses. Canvas refuses all of them if one course is closed, so then each is asked alone. */
+  async function announcements(courses, { from, to, max = 60, ttl } = {}) {
+    if (!courses.length) return { rows: [], refused: [] };
+    const ask = (some) => canvas.paginate('/announcements', { context_codes: some.map((c) => `course_${c.id}`), ...dates.dayRange(from, to), active_only: true }, { max, ttl });
+    try { return { rows: await ask(courses), refused: [] }; } catch (e) {
+      if (![401, 403].includes(e.status) || e.code === 'TOKEN' || courses.length < 2) throw e;
+    }
+    const rows = [], refused = [];
+    for (const c of courses) {
+      try { rows.push(...await ask([c])); } catch (e) { if (!e.status || e.code === 'TOKEN') throw e; refused.push(c.name || `course ${c.id}`); }
+    }
+    return { rows: rows.sort((x, y) => Date.parse(y.posted_at || 0) - Date.parse(x.posted_at || 0)).slice(0, max), refused };
   }
 
   /**
@@ -351,5 +429,5 @@ export function createShared({ canvas, cfg, dates, fileLink = localFileLink, fet
   /** A link to a folder of saved files, where the app can open folders (same computer only); otherwise null. */
   const folderLink = (dir, name) => (fileLink.folders ? { type: 'resource_link', uri: pathToFileURL(dir).href, name, description: 'Folder on this computer' } : null);
 
-  return { uploadFile, filePreview, assignmentPreview, activeCourses, fetchFile, readFile, saveDownload, downloadFolder, folderLink };
+  return { uploadFile, filePreview, assignmentPreview, activeCourses, me, parts, plannerItem, dueWork, calendarEvents, announcements, fetchFile, readFile, saveDownload, downloadFolder, folderLink };
 }

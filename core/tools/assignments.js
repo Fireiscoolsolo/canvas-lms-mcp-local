@@ -2,7 +2,7 @@
 import { z } from 'zod';
 
 export default function register(ctx) {
-  const { tool, get, canvas, ok, localize, relativeDue, iso, daysFromNow, ID, COURSE, LIMIT, ASSIGN_FIELDS, omitEmpty, fence, html2text, friendly, BASE } = ctx;
+  const { tool, get, canvas, ok, localize, relativeDue, iso, daysFromNow, ID, COURSE, LIMIT, ASSIGN_FIELDS, omitEmpty, fence, html2text, friendly, dueWork, parts, activeCourses } = ctx;
 
   const C = 'assignments';
 
@@ -44,50 +44,43 @@ export default function register(ctx) {
     output: {
       days: z.number(),
       items: z.array(z.object({
-        type: z.string().optional(), plannable_id: z.string().optional(), title: z.string(), course_id: z.string().optional(),
+        type: z.string().optional(), plannable_id: z.string().optional(), title: z.string(), course: z.string().optional(), course_id: z.string().optional(),
         due_at: z.string(), due_local: z.string().optional(), due_in: z.string().optional(), points: z.number().optional(),
         submitted: z.boolean().optional(), missing: z.boolean().optional(), graded: z.boolean().optional(), html_url: z.string().optional(),
       })),
     },
     handler: async (a) => {
       const days = a.days || 7;
-      const items = await canvas.paginate('/planner/items', {
-        start_date: iso(new Date()), end_date: iso(daysFromNow(days)),
-        filter: a.include_completed ? undefined : 'incomplete_items',
-      }, { max: 200, ttl: 30000 });
       const num = (v) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? undefined : Number(v));
       const bool = (v) => (typeof v === 'boolean' ? v : undefined);
-      const rows = items.map((i) => {
-        const due = i.plannable?.due_at || i.plannable?.todo_date;
+      const rows = (await dueWork({ days, all: a.include_completed })).map((i) => {
+        const s = i.raw.submissions || {};
         return omitEmpty({
-          type: i.plannable_type, plannable_id: i.plannable_id != null ? String(i.plannable_id) : undefined,
-          title: String(i.plannable?.title || i.plannable?.name || '(untitled)'),
-          course_id: i.course_id != null ? String(i.course_id) : undefined, due_at: due,
-          due_local: localize(due), due_in: relativeDue(due), points: num(i.plannable?.points_possible),
-          submitted: bool(i.submissions?.submitted), missing: bool(i.submissions?.missing), graded: bool(i.submissions?.graded),
-          html_url: i.html_url ? (/^https?:/.test(i.html_url) ? i.html_url : `${BASE}${i.html_url}`) : undefined,
+          type: i.type, plannable_id: i.id != null ? String(i.id) : undefined, title: i.title, course: i.course, course_id: i.course_id,
+          due_at: i.due_at, due_local: localize(i.due_at), due_in: relativeDue(i.due_at), points: num(i.points),
+          submitted: bool(s.submitted), missing: bool(s.missing), graded: bool(s.graded), html_url: i.url,
         });
-      }).filter((r) => r.due_at);
-      rows.sort((x, y) => new Date(x.due_at) - new Date(y.due_at));
+      });
       return ok(rows, null, { structured: { days, items: rows } });
     },
   });
 
   tool({
     name: 'list_overdue_assignments', group: C,
-    description: 'Assignments past their due date that you have not submitted, across all active courses.',
+    description: 'Assignments past their due date that you have not submitted, across all active courses, with whether each can still be handed in.',
     schema: { limit: LIMIT },
     handler: async (a) => {
-      const courses = await canvas.paginate('/courses', { enrollment_state: 'active' }, { max: 50 });
+      const part = parts();
       const out = [];
-      for (const c of courses) {
-        try {
-          const rows = await canvas.paginate(`/courses/${c.id}/assignments`, { bucket: 'overdue', include: ['submission'] }, { max: 50 });
-          for (const r of rows) out.push({ course: c.name, course_id: c.id, assignment_id: r.id, name: r.name, due_at: r.due_at, overdue_by: relativeDue(r.due_at), points_possible: r.points_possible, html_url: r.html_url });
-        } catch { /* course may not expose assignments */ }
+      for (const c of await activeCourses()) {
+        const rows = await part.read(c.name, () => canvas.paginate(`/courses/${c.id}/assignments`, { bucket: 'overdue', include: ['submission'] }, { max: 50 }), []);
+        for (const r of rows) {
+          if (r.submission?.excused) continue;
+          out.push({ course: c.name, course_id: c.id, assignment_id: r.id, name: r.name, due_at: r.due_at, overdue_by: relativeDue(r.due_at), points_possible: r.points_possible, can_still_submit: !r.locked_for_user && !(r.lock_at && Date.parse(r.lock_at) < Date.now()), html_url: r.html_url });
+        }
       }
       out.sort((x, y) => new Date(x.due_at) - new Date(y.due_at));
-      return ok(out.slice(0, a.limit || 100));
+      return ok(out.slice(0, a.limit || 100), part.list() ? `Couldn't check: ${part.list().join(', ')}. There may be more overdue work there.` : null);
     },
   });
 

@@ -2,7 +2,7 @@
 import { z } from 'zod';
 
 export default function register(ctx) {
-  const { tool, get, canvas, ok, pick, omitEmpty, fence, html2text, assertClean, localize, iso, daysFromNow, ID, COURSE, LIMIT, TOPIC_FIELDS, friendly, activeCourses } = ctx;
+  const { tool, get, canvas, ok, pick, omitEmpty, fence, html2text, assertClean, localize, dayKey, addDays, announcements, ID, COURSE, LIMIT, TOPIC_FIELDS, friendly, activeCourses } = ctx;
 
   const G = 'discussions';
 
@@ -56,21 +56,16 @@ export default function register(ctx) {
     description: 'Announcements across one or many courses in a single call. Announcement bodies are provenance-fenced.',
     schema: { course_ids: z.array(z.string()).optional().describe('Course IDs; omit for all active courses'), start_date: z.string().optional(), end_date: z.string().optional(), unread_only: z.boolean().optional().describe('If true, only announcements you have not read yet.'), limit: LIMIT },
     handler: async (a) => {
-      let ids = a.course_ids;
-      if (!ids?.length) {
-        const courses = await canvas.paginate('/courses', { enrollment_state: 'active' }, { max: 40 });
-        ids = courses.map((c) => String(c.id));
-      }
-      const rows = await canvas.paginate('/announcements', {
-        context_codes: ids.map((i) => `course_${i}`),
-        start_date: a.start_date || iso(daysFromNow(-30)), end_date: a.end_date || iso(daysFromNow(1)),
-        active_only: true,
-      }, { max: a.limit || 60 });
+      const all = await activeCourses();
+      const names = new Map(all.map((c) => [`course_${c.id}`, c.name]));
+      const courses = a.course_ids?.length ? a.course_ids.map((id) => ({ id, name: names.get(`course_${id}`) })) : all;
+      const today = dayKey(Date.now());
+      const { rows, refused } = await announcements(courses, { from: a.start_date || addDays(today, -30), to: a.end_date || today, max: a.limit || 60 });
       return ok(rows.filter((r) => !a.unread_only || r.read_state !== 'read').map((r) => ({
-        id: r.id, title: r.title, course_context: r.context_code, posted_at: r.posted_at, posted_local: localize(r.posted_at),
+        id: r.id, title: r.title, course: names.get(r.context_code), course_context: r.context_code, author: r.author?.display_name || r.user_name, posted_at: r.posted_at, posted_local: localize(r.posted_at),
         read_state: r.read_state, html_url: r.html_url,
         message: fence(html2text(r.message), `announcement: ${r.title}`),
-      })));
+      })), refused.length ? `Canvas doesn't let you read announcements in: ${refused.join(', ')}.` : null);
     },
   });
 
@@ -134,18 +129,17 @@ export default function register(ctx) {
       days: z.number().int().positive().max(365).optional().describe('How far back to look. Default 30.'),
     },
     handler: async (a) => {
-      const ids = a.course_ids?.length ? a.course_ids : (await activeCourses()).map((c) => String(c.id));
-      const rows = await canvas.paginate('/announcements', {
-        context_codes: ids.map((i) => `course_${i}`), start_date: iso(daysFromNow(-(a.days || 30))), end_date: iso(daysFromNow(1)), active_only: true,
-      }, { max: 300, ttl: 0 });
+      const courses = a.course_ids?.length ? a.course_ids.map((id) => ({ id })) : await activeCourses();
+      const today = dayKey(Date.now());
+      const { rows, refused } = await announcements(courses, { from: addDays(today, -(a.days || 30)), to: today, max: 300, ttl: 0 });
       const unread = rows.filter((r) => r.read_state !== 'read');
-      let marked = 0;
+      const marked = []; // named, because nothing here can mark them unread again
       const failed = [];
       for (const r of unread) {
         const course = String(r.context_code || '').replace(/^course_/, '');
-        try { await canvas.put(`/courses/${course}/discussion_topics/${r.id}/read`); marked++; } catch (e) { failed.push({ title: r.title, error: e.message }); }
+        try { await canvas.put(`/courses/${course}/discussion_topics/${r.id}/read`); marked.push(r.title); } catch (e) { failed.push({ title: r.title, error: e.message }); }
       }
-      return ok(omitEmpty({ checked: rows.length, marked_read: marked, failed }), marked ? `Marked ${marked} announcement${marked === 1 ? '' : 's'} as read.` : 'Nothing unread.');
+      return ok(omitEmpty({ checked: rows.length, marked_read: marked.length, titles: marked, failed, could_not_check: refused }), marked.length ? `Marked ${marked.length} announcement${marked.length === 1 ? '' : 's'} as read.` : 'Nothing unread.');
     },
   });
 }

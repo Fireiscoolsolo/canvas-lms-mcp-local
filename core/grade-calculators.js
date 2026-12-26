@@ -64,13 +64,30 @@ function coursePercent(groups, weighted) {
   return counting.reduce((t, g) => t + (g.score / g.points) * g.weight, 0) * (w < 100 ? 100 / w : 1);
 }
 
+/** About how much of the course grade each assignment is worth, in percent: Map(assignment id -> percent). */
+export function gradeShares(groups, course) {
+  const weighted = isWeighted(groups, course);
+  const counts = (a) => !a.omit_from_final_grade && a.published !== false && Number(a.points_possible) > 0;
+  const pts = (xs) => xs.reduce((t, a) => t + Number(a.points_possible), 0);
+  const all = pts(groups.flatMap((g) => (g.assignments || []).filter(counts)));
+  const shares = new Map();
+  for (const g of groups) {
+    const own = (g.assignments || []).filter(counts);
+    for (const a of own) {
+      const share = weighted ? (Number(g.group_weight || 0) * a.points_possible) / pts(own) : (a.points_possible / all) * 100;
+      if (share > 0) shares.set(String(a.id), share);
+    }
+  }
+  return shares;
+}
+
 /** Per-group breakdown of a course grade, from assignment groups, your submissions and the course record. */
 export function calculateGradeBreakdown(groups, subs, course, { now = Date.now(), period } = {}) {
   const byAssignment = new Map(subs.map((s) => [String(s.assignment_id), s]));
   const weighted = isWeighted(groups, course);
   const rows = groups.map((g) => {
     const all = (g.assignments || []).map((asg) => {
-      const s = byAssignment.get(String(asg.id));
+      const s = byAssignment.get(String(asg.id)) ?? asg.submission;
       return { asg, s, where: standing(asg, s, now) };
     });
     const scored = all.filter((x) => x.where === 'graded').map((x) => ({ id: x.asg.id, score: Number(x.s.score), points: Number(x.asg.points_possible || 0) }));
