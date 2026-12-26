@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canvas MCP for teachers, school IT and parents</title>
+<meta name="description" content="What Canvas MCP can and cannot do with a student's Canvas account, where the data goes, how to turn it off, and how a parent account works.">
+<link rel="canonical" href="https://fireiscoolsolo.github.io/canvas-lms-mcp-local/schools/">
+<link rel="icon" type="image/png" href="../favicon.png">
+<style>
+body{margin:0;background:#f9fafc;color:#151a23;font:16px/1.65 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 16px 64px}
+h1{font-size:2rem;letter-spacing:-.02em;margin:0 0 12px}
+h2{font-size:1.25rem;margin:36px 0 8px}
+a{color:#5b4bdb}
+.tbl{overflow-x:auto;border:1px solid #d5dbe6;border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;vertical-align:top;padding:11px 14px;border-bottom:1px solid #d5dbe6}
+tr:last-child td{border-bottom:0}
+code{background:rgba(127,127,127,.15);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.box{border:1px solid #d5dbe6;border-radius:12px;padding:12px 16px}
+@media (prefers-color-scheme: dark){body{background:#0d1118;color:#e8eef8}a{color:#a79cff}.tbl,th,td{border-color:#263043}}
+</style>
+</head>
+<body>
+<main>
+  <p><a href="../">Canvas MCP Local</a> · <a href="../app/">The app</a> · <a href="https://fireiscoolsolo.github.io/canvas-lms-mcp-server/">Canvas MCP Remote</a></p>
+  <h1>For teachers, school IT and parents</h1>
+  <p>Canvas MCP is a free, open-source program that a student runs on their own computer. It lets the student's own AI app, such as Claude or ChatGPT, read that student's Canvas. One student makes it, and it isn't approved by or connected to Instructure.</p>
+
+  <h2>What it can do</h2>
+  <ul>
+    <li>It uses a personal access token the student makes, so it can see and do only what that student's account can.</li>
+    <li>It reads courses, assignments, grades, files, discussions and messages.</li>
+    <li>It can submit work, post and send messages for the student. Each of those makes a preview first, and the AI app is told to ask the student before going on.</li>
+  </ul>
+
+  <h2>What it can't do</h2>
+  <ul>
+    <li>Take quizzes. Starting, answering and submitting a quiz are left out and blocked.</li>
+    <li>See other students' grades or submissions, or anything only a teacher or admin can open.</li>
+    <li>Get around a school's settings. If students can't make tokens, it doesn't work.</li>
+  </ul>
+
+  <h2>Where the data goes</h2>
+  <p>From Canvas to the student's computer, and from there to the company behind the AI app the student picked. That can include classmates' names and posts from a discussion or an inbox the student asks about. Nothing goes to me. The <a href="../privacy/">privacy page</a> has the whole list.</p>
+
+  <h2 id="off">How to turn it off</h2>
+  <p>A student deletes the token under <b>Account → Settings</b> in Canvas. A Canvas admin can stop students from making tokens.</p>
+
+  <h2 id="parents">For parents</h2>
+  <p>Canvas has observer accounts for parents. If your school lets observers make a token, you can connect your own account and ask "How is my child doing?" about the students linked to you. You see what Canvas shows an observer, and you can't hand anything in for them. Please don't use your child's token.</p>
+
+  <h2>Questions, or something that worries you</h2>
+  <p>Write to <a href="mailto:fireiscoolsolo@gmail.com">fireiscoolsolo@gmail.com</a>. To report a security problem, see <a href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+  <p>Not affiliated with Instructure, Anthropic or OpenAI. Canvas is a trademark of Instructure, Inc. · <a href="../help/">Help</a> · <a href="../privacy/">Privacy</a></p>
+</main>
+</body>
+</html>

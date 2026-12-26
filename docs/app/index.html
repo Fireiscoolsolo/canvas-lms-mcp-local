@@ -3,16 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Canvas MCP Installer Assistant</title>
+<title>App that connects Canvas to Claude or ChatGPT · Canvas MCP</title>
 <meta name="description" content="A free app for Windows and Mac that connects Claude or the ChatGPT desktop app to your Canvas account, with pictures and a check after every step. Then ask what's due, what you need on the final, or which missing assignment hurts your grade most.">
+<link rel="canonical" href="https://fireiscoolsolo.github.io/canvas-lms-mcp-local/app/">
 <link rel="icon" type="image/png" href="../favicon.png">
 <link rel="apple-touch-icon" href="../icon.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Canvas MCP Installer Assistant: Canvas in your AI, no terminal needed">
+<meta property="og:title" content="An app that connects Canvas to Claude or ChatGPT">
 <meta property="og:description" content="A free app for Windows and Mac that connects Claude or the ChatGPT desktop app to your Canvas account step by step. Ask what's due, what you need on the final, and more.">
 <meta property="og:url" content="https://fireiscoolsolo.github.io/canvas-lms-mcp-local/app/">
 <meta property="og:image" content="https://fireiscoolsolo.github.io/canvas-lms-mcp-local/app/img/og.png">
+<meta property="og:image:alt" content="The Canvas MCP Installer Assistant on its Welcome page">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="An app that connects Canvas to Claude or ChatGPT">
+<meta name="twitter:description" content="For Windows and Mac, with pictures and a check after every step.">
 <script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <style>
 :root{
@@ -36,7 +40,7 @@
   --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35);
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,Segoe UI,sans-serif;-webkit-font-smoothing:antialiased}
 a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
 .wrap{max-width:1080px;margin:0 auto;padding:0 16px}
@@ -89,7 +93,8 @@ h2{font-size:clamp(1.6rem,3.4vw,2.2rem);letter-spacing:-.025em;margin:8px 0 12px
 .plan li::before{content:"✓";color:var(--ok);font-weight:800;margin-right:10px}
 .repo h3{display:flex;align-items:center;gap:10px}
 .repo .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
-footer{border-top:1px solid var(--border);padding:36px 0;color:var(--muted);font-size:.9rem;text-align:center}
+nav .links a,footer a{padding:4px 0}
+footer{line-height:2;border-top:1px solid var(--border);padding:36px 0;color:var(--muted);font-size:.9rem;text-align:center}
 .ico{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
 .btn.primary,.plan .badge:not(.alt),.step::before,.tabs button[aria-selected="true"],.host .st.on{color:var(--on-accent)}
 p a:not(.btn),li a,td a{text-decoration:underline}
@@ -130,9 +135,10 @@ details .tbl{margin-top:12px}
     <a class="btn" data-download data-os="mac" href="../download/?os=mac"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Download for Mac<span class="v"></span></a>
     <a class="btn" href="#features">See how it works</a>
   </div>
+  <p class="note">MCP is how Claude and ChatGPT connect to other apps. This connects them to Canvas.</p>
   <p class="check-first" id="check-first"><b>Check this first.</b> In Canvas, open <b>Account → Settings</b> and look for <b>+ New Access Token</b>. No button? Then your school has turned it off for students, and this won't work for you.</p>
   <p class="note"><b>Only use Claude Desktop?</b> The free <a href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/releases/latest/download/canvas-lms.mcpb">one-click Claude extension</a> is quicker, and you don't need this app for it. <a href="../#setup">How to add it</a>.</p>
-  <p class="note">Windows 10 and 11, or macOS 13 and newer on any Mac. Free guides, with an optional $5 one-click setup. It isn't code-signed yet, so if Windows says "Windows protected your PC", click <b>More info</b>, then <b>Run anyway</b>. The Mac version is a beta: see <a href="#mac">Does it work on a Mac?</a> for opening it the first time.</p>
+  <p class="note">Windows 10 and 11 (about 120 MB), or macOS 13 and newer on any Mac (about 230 MB). Free guides, with an optional $5 one-click setup. It isn't code-signed yet, so if Windows says "Windows protected your PC", click <b>More info</b>, then <b>Run anyway</b>. The Mac version is a beta: see <a href="#mac">Does it work on a Mac?</a> for opening it the first time.</p>
   <img class="shot" src="img/welcome.webp" width="1180" height="760" alt="The app's Welcome page: choose Local or Remote for Claude or ChatGPT, with things you can ask once it works">
   <p class="note">AI can be wrong, so check grades and deadlines in Canvas before you rely on them.</p>
 </div></header>
@@ -164,7 +170,7 @@ details .tbl{margin-top:12px}
     <div class="text">
       <h3>Or let it do every step for you</h3>
       <p>For a one-time $5, <b>Auto install</b> does the whole setup: paste your school's Canvas address and token, and the app installs what's missing, checks your token and adds Canvas to Claude Desktop, the ChatGPT desktop app or both. It checks what's already set up first, so it never undoes another app's setup.</p>
-      <ul><li>Also adds Canvas to Cursor, VS Code, Windsurf, Gemini CLI, LM Studio and Claude Code</li><li><b>Renew my token everywhere</b>: paste a new Canvas token once and it goes into every app and your Remote server</li><li><b>Auto update</b> keeps your setup current in one click</li><li><b>Patch version</b> fixes older hand-made setups</li><li><b>Nuclear option</b>: a last resort that finds everything Canvas MCP on your computer, removes it and rebuilds it from your saved settings</li><li><b>Auto remove</b> takes Canvas off your computer again, free</li><li>One key works on up to 5 of your computers</li></ul>
+      <ul><li>Also adds Canvas to Cursor, VS Code, Windsurf, Gemini CLI, LM Studio and Claude Code</li><li><b>Renew my token everywhere</b>: paste a new Canvas token once and it goes into every app and your Remote server</li><li><b>Auto update</b> keeps your setup current in one click</li><li><b>Patch version</b> fixes older hand-made setups</li><li><b>Remove everything</b>: a last resort that finds everything Canvas MCP on your computer, removes it and rebuilds it from your saved settings</li><li><b>Auto remove</b> takes Canvas off your computer again, free</li><li>One key works on up to 5 of your computers</li></ul>
     </div>
     <img class="shot" src="img/auto-install.webp" width="1180" height="760" loading="lazy" alt="Auto install: what's already on this computer, then tick Claude Desktop, the ChatGPT desktop app or both">
   </div>
@@ -182,7 +188,7 @@ details .tbl{margin-top:12px}
 <section id="pricing"><div class="wrap">
   <div class="eyebrow">Free vs $5</div>
   <h2>The guides are free. The one-click setup is $5.</h2>
-  <p class="sub">The $5 supports the project. Everything your AI can do with Canvas is the same either way.</p>
+  <p class="sub">Local is easy to set up for free. The $5 is worth it for Remote set up for you, updates, and putting a new token into every app at once, which you need about once a month.</p>
   <div class="compare">
     <div class="plan here">
       <span class="badge">Free</span>
@@ -204,12 +210,11 @@ details .tbl{margin-top:12px}
       <h3>Auto install</h3>
       <p>Let the app do every step for you.</p>
       <ul>
-        <li>Installs Node.js (and ngrok for Remote) if needed</li>
-        <li>Checks your Canvas token</li>
-        <li>Adds Canvas to Claude Desktop, the ChatGPT desktop app or both, with a backup, plus Cursor, VS Code, Windsurf and more</li>
-        <li>Renew my token everywhere, and phone-alert settings for your Remote server</li>
-        <li>Remote: settings, test run, start at logon and one click to add it to the ChatGPT desktop app</li>
+        <li><b>Remote</b> set up for you: settings, test run, start at logon and one click to add it to the ChatGPT desktop app</li>
+        <li><b>Renew my token everywhere</b>, and phone-alert settings for your Remote server</li>
         <li>Auto update and Patch version</li>
+        <li>Installs Node.js (and ngrok for Remote) if needed, and checks your Canvas token</li>
+        <li>Adds Canvas to Claude Desktop, the ChatGPT desktop app or both, with a backup, plus Cursor, VS Code, Windsurf and more</li>
         <li>One license key works on up to 5 of your computers</li>
       </ul>
       <p class="note" style="margin:0"><b>Card payments aren't open yet.</b> To buy a key, email me at <a href="mailto:fireiscoolsolo@gmail.com">fireiscoolsolo@gmail.com</a>. If Auto install doesn't work for you and I can't fix it, you get a full refund within 7 days.</p>
@@ -257,13 +262,13 @@ details .tbl{margin-top:12px}
   <details><summary>Which AI apps does it set up?</summary><p>For the Local Edition: Claude Desktop, the ChatGPT desktop app, Cursor, VS Code, Windsurf, Gemini CLI, LM Studio and Claude Code. For the Remote Edition: Claude on the web, desktop and phone, and the ChatGPT desktop app.</p></details>
   <details><summary>How do I remove it again?</summary><p>Open <b>Auto remove</b> in the app. It's free. It takes Canvas out of Claude Desktop or the ChatGPT app, or stops and uninstalls the Remote server, and backs up each settings file first.</p></details>
   <details><summary>Is this made by Instructure, Anthropic or OpenAI?</summary><p>No. It's an independent project that works with Canvas, Claude and ChatGPT.</p></details>
-  <details><summary>I'm stuck. Where do I get help?</summary><p>The app's Support tab has fixes for common problems and a button that copies your setup info with secrets hidden. You can also email <a href="mailto:fireiscoolsolo@gmail.com">fireiscoolsolo@gmail.com</a> (never send me your token) or open an issue on <a href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/issues">GitHub</a>.</p></details>
+  <details><summary>I'm stuck. Where do I get help?</summary><p>The <a href="../help/">help page</a> and the app's Support tab have fixes for common problems and the app has a button that copies your setup info with secrets hidden. You can also email <a href="mailto:fireiscoolsolo@gmail.com">fireiscoolsolo@gmail.com</a> (never send me your token) or open an issue on <a href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/issues">GitHub</a>.</p></details>
 </div></section>
 
 </main>
 
 <footer><div class="wrap">
-  Not affiliated with Instructure, Anthropic or OpenAI. Canvas is a trademark of Instructure, Inc. · <a href="../privacy/">Privacy</a> · <a href="mailto:fireiscoolsolo@gmail.com">fireiscoolsolo@gmail.com</a> · <a href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local">Local Edition on GitHub</a> · <a href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-server">Remote Edition on GitHub</a>
+  Not affiliated with Instructure, Anthropic or OpenAI. Canvas is a trademark of Instructure, Inc. · <a href="../help/">Help</a> · <a href="../token/">Canvas tokens</a> · <a href="../schools/">For schools and parents</a> · <a href="../privacy/">Privacy</a> · <a href="mailto:fireiscoolsolo@gmail.com">fireiscoolsolo@gmail.com</a> · <a href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local">Local Edition on GitHub</a> · <a href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-server">Remote Edition on GitHub</a>
 </div></footer>
 
 <script src="../setup-app/pick.js"></script>

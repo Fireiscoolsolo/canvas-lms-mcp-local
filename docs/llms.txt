@@ -1,0 +1,22 @@
+# Canvas MCP
+
+> Free, open-source MCP servers that connect a student's own Canvas LMS account to Claude, ChatGPT and other AI apps. Not affiliated with Instructure, Anthropic or OpenAI.
+
+There are two editions with the same tools. Local runs on one computer, for Claude Desktop, the ChatGPT desktop app and code editors. Remote runs on the student's own computer too, and is reached from a phone, the web and other computers. Both need a personal Canvas access token, which some schools don't let students make. Neither can take quizzes.
+
+## Pages
+
+- [Set up Local](https://fireiscoolsolo.github.io/canvas-lms-mcp-local/): three ways to add it, settings and tools
+- [Set up Remote](https://fireiscoolsolo.github.io/canvas-lms-mcp-server/): the setup, several computers and security
+- [The app](https://fireiscoolsolo.github.io/canvas-lms-mcp-local/app/): a setup app for Windows and Mac with free guides
+- [What you can ask](https://fireiscoolsolo.github.io/canvas-lms-mcp-local/ask/)
+- [Canvas access tokens](https://fireiscoolsolo.github.io/canvas-lms-mcp-local/token/): making, renewing and deleting one, and what to ask a school
+- [Help](https://fireiscoolsolo.github.io/canvas-lms-mcp-local/help/): common problems, updating, removing and refunds
+- [How grades are calculated](https://fireiscoolsolo.github.io/canvas-lms-mcp-local/grades/)
+- [For teachers, school IT and parents](https://fireiscoolsolo.github.io/canvas-lms-mcp-local/schools/)
+- [Privacy](https://fireiscoolsolo.github.io/canvas-lms-mcp-local/privacy/)
+
+## Code
+
+- [Local](https://github.com/Fireiscoolsolo/canvas-lms-mcp-local), npm package canvas-lms-mcp-local
+- [Remote](https://github.com/Fireiscoolsolo/canvas-lms-mcp-server), npm package canvas-lms-mcp-remote

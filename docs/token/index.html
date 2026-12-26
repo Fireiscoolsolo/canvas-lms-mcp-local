@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to get a Canvas access token, and what to do if there's no button</title>
+<meta name="description" content="Where the New Access Token button is in Canvas, which expiry date to pick, how to renew it, and what to ask your school when the button is missing.">
+<link rel="canonical" href="https://fireiscoolsolo.github.io/canvas-lms-mcp-local/token/">
+<link rel="icon" type="image/png" href="../favicon.png">
+<style>
+body{margin:0;background:#f9fafc;color:#151a23;font:16px/1.65 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 16px 64px}
+h1{font-size:2rem;letter-spacing:-.02em;margin:0 0 12px}
+h2{font-size:1.25rem;margin:36px 0 8px}
+a{color:#5b4bdb}
+.tbl{overflow-x:auto;border:1px solid #d5dbe6;border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{text-align:left;vertical-align:top;padding:11px 14px;border-bottom:1px solid #d5dbe6}
+tr:last-child td{border-bottom:0}
+code{background:rgba(127,127,127,.15);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.box{border:1px solid #d5dbe6;border-radius:12px;padding:12px 16px}
+@media (prefers-color-scheme: dark){body{background:#0d1118;color:#e8eef8}a{color:#a79cff}.tbl,th,td{border-color:#263043}}
+</style>
+</head>
+<body>
+<main>
+  <p><a href="../">Canvas MCP Local</a> · <a href="../app/">The app</a> · <a href="https://fireiscoolsolo.github.io/canvas-lms-mcp-server/">Canvas MCP Remote</a></p>
+  <h1>How to get a Canvas access token</h1>
+  <p>A token is a long password you make in Canvas for one program. With it, your AI app can see what you see in Canvas.</p>
+
+  <h2>Make one</h2>
+  <ol>
+    <li>Open Canvas in your browser and go to <b>Account → Settings</b>.</li>
+    <li>Scroll to <b>Approved Integrations</b> and click <b>+ New Access Token</b>.</li>
+    <li>Type any purpose, such as "AI app". Set the expiry date to the latest one Canvas allows, then click <b>Generate Token</b>.</li>
+    <li>Copy the token right away. Canvas shows it only once. It has a <code>~</code> in the middle, so double-clicking selects only part of it: drag across all of it.</li>
+  </ol>
+  <p>Treat it like your Canvas password. Never post it or send it to anyone, me included.</p>
+
+  <h2 id="missing">There's no + New Access Token button</h2>
+  <p>Then your school has turned it off for students, and Canvas MCP can't reach your Canvas. There is no way around that, and please don't use someone else's token. You can ask your school's IT help desk:</p>
+  <p class="box">Hi, I'd like to use my own Canvas account with an AI assistant on my own computer, to see my deadlines and grades. That needs a personal access token (Account → Settings → New Access Token), and I don't have that button. Are students allowed to make one, or is there another way you support? The tool is open source: https://github.com/Fireiscoolsolo/canvas-lms-mcp-local</p>
+  <p>Some schools offer Claude inside Canvas themselves. If yours does, <a href="https://support.claude.com/en/articles/11725453-set-up-the-claude-lti-in-canvas-by-instructure">use that</a>: it needs no token from you.</p>
+
+  <h2 id="renew">It stops working after about a month</h2>
+  <p>Canvas makes student tokens stop after about a month, and emails you a week before. In the last week your AI app tells you too, when you ask it something about Canvas. Make a new token the same way, then run <code>npx canvas-lms-mcp-local@latest token</code>: it puts the new one into every app that has Canvas, free. <b>Renew my token everywhere</b> in <a href="../app/">the app</a> does the same with a click, and in your Remote server too ($5 version).</p>
+
+  <h2 id="revoke">Delete a token</h2>
+  <p>In Canvas, open <b>Account → Settings</b>, find it under <b>Approved Integrations</b> and delete it. From that moment nothing can use it. Do that at once if someone else may have seen it.</p>
+
+  <h2>Is it allowed to use AI with Canvas?</h2>
+  <p>That's up to your school, and its academic integrity rules apply to what you do with AI. Instructure, the company behind Canvas, hasn't approved this project, and has <a href="https://www.instructure.com/policies/canvas-api-policy">its own rules for tools that use Canvas</a>.</p>
+  <p>Not affiliated with Instructure, Anthropic or OpenAI. Canvas is a trademark of Instructure, Inc. · <a href="../help/">Help</a> · <a href="../privacy/">Privacy</a></p>
+</main>
+</body>
+</html>

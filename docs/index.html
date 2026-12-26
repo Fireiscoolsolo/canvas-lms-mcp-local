@@ -3,16 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Canvas MCP Local: your Canvas in Claude and ChatGPT</title>
+<title>Connect Canvas to Claude or ChatGPT, free · Canvas MCP Local</title>
 <meta name="description" content="Connect Canvas to Claude or ChatGPT on your own computer, free. Then ask what's due this week, what you need on the final, or which missing assignment hurts your grade most.">
+<link rel="canonical" href="https://fireiscoolsolo.github.io/canvas-lms-mcp-local/">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Canvas LMS MCP: Local Edition">
+<meta property="og:title" content="Connect Canvas to Claude or ChatGPT, free">
 <meta property="og:description" content="Connect Canvas to Claude or ChatGPT on your own computer, free. Then ask what's due this week or what you need on the final.">
 <meta property="og:url" content="https://fireiscoolsolo.github.io/canvas-lms-mcp-local/">
 <meta property="og:image" content="https://fireiscoolsolo.github.io/canvas-lms-mcp-local/social-preview.png">
+<meta property="og:image:alt" content="Canvas MCP Local: ask Claude or ChatGPT about your Canvas courses">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Connect Canvas to Claude or ChatGPT, free">
+<meta name="twitter:description" content="Then ask what's due this week, or what you need on the final.">
 <script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <style>
 :root{
@@ -36,7 +40,7 @@
   --code-bg:#080b10; --code-text:#e8eef8; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35);
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,Segoe UI,sans-serif;-webkit-font-smoothing:antialiased}
 a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
 code,pre{font-family:ui-monospace,Consolas,monospace}
@@ -129,7 +133,8 @@ tr:last-child td{border-bottom:0}
 .tool .cnt{font-weight:800;color:var(--accent);font-size:1.3rem}
 .tool p{margin:4px 0 0;color:var(--muted);font-size:.85rem}
 
-footer{border-top:1px solid var(--border);padding:36px 0;color:var(--muted);font-size:.9rem;text-align:center}
+nav .links a,footer a{padding:4px 0}
+footer{line-height:2;border-top:1px solid var(--border);padding:36px 0;color:var(--muted);font-size:.9rem;text-align:center}
 .demo{display:block;width:100%;max-width:820px;height:auto;margin:44px auto 0;border-radius:16px;box-shadow:var(--shadow)}
 .ico{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
 .brand img{border-radius:7px}
@@ -177,9 +182,10 @@ details .tbl{margin-top:12px}
   <div class="cta">
     <a class="btn primary" href="#setup">Set it up, free →</a>
     <a class="btn" href="download/"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Setup app for Windows and Mac</a>
-    <a class="btn" href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local">★ View on GitHub</a>
+    <a class="btn" href="ask/">See what you can ask</a>
   </div>
-  <p class="check-first" id="check-first"><b>Check this first.</b> In Canvas, open <b>Account → Settings</b> and look for <b>+ New Access Token</b>. No button? Then your school has turned it off for students, and this won't work for you.</p>
+  <p class="tip">MCP is how Claude and ChatGPT connect to other apps. This connects them to Canvas.</p>
+  <p class="check-first" id="check-first"><b>Check this first.</b> In Canvas, open <b>Account → Settings</b> and look for <b>+ New Access Token</b>. No button? Then your school has turned it off for students, and this won't work for you. <a href="token/#missing">What you can ask your school</a></p>
   <picture><source media="(max-width:600px)" srcset="demo-phone.svg" width="360" height="500"><img class="demo" src="demo.svg" width="820" height="520" alt="Example chat: asking what score is needed on the final and what's due this week (sample data)"></picture>
   <p class="tip">The chat above uses sample data. AI can be wrong, so check grades and deadlines in Canvas before you rely on them.</p>
   <div class="stats">
@@ -253,11 +259,11 @@ details .tbl{margin-top:12px}
 <section id="setup"><div class="wrap">
   <div class="eyebrow">Setup</div>
   <h2>Set it up in about 5 minutes</h2>
-  <p class="sub">Make a Canvas token, then pick one of three ways to add it to your AI app.</p>
+  <p class="sub">Make a Canvas token, then pick one of three ways to add it to your AI app. <a href="mailto:fireiscoolsolo@gmail.com?subject=Canvas%20MCP%3A%20stuck%20on%20step%202">Stuck here?</a></p>
   <div class="steps">
     <div class="step"><div>
       <h3>Make a Canvas token</h3>
-      <p>In Canvas, go to <b>Account → Settings → Approved Integrations → + New Access Token</b>. Copy it right away, because Canvas only shows it once. Student tokens stop working after about a month, and then you make a new one.</p>
+      <p>In Canvas, go to <b>Account → Settings → Approved Integrations → + New Access Token</b>. Copy it right away, because Canvas only shows it once. Student tokens stop working after about a month, and then you make a new one. <a href="token/">More about tokens</a> · <a href="mailto:fireiscoolsolo@gmail.com?subject=Canvas%20MCP%3A%20stuck%20on%20step%201">Stuck here?</a></p>
     </div></div>
     <div class="step"><div>
       <h3>Pick a way to add it</h3>
@@ -271,7 +277,7 @@ details .tbl{margin-top:12px}
             <li>Open it, or in Claude go to <b>Settings → Desktop app → Manage</b> next to Extensions, then <b>Advanced settings → Install Extension…</b> (<b>Settings → Extensions</b> in older versions)</li>
             <li>Click <b>Install</b>, then type your school's Canvas address and your token</li>
           </ul>
-          <a class="btn primary" href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/releases/latest/download/canvas-lms.mcpb">Download the extension</a>
+          <a class="btn primary" href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/releases/latest/download/canvas-lms.mcpb">Download the extension (6 MB)</a>
         </div>
         <div class="plan">
           <span class="badge alt">Free, or $5 to have it done</span>
@@ -296,12 +302,12 @@ details .tbl{margin-top:12px}
         </div>
       </div>
       <details id="by-hand"><summary>Or edit the settings yourself</summary>
-      <div class="tabs" role="tablist">
-        <button role="tab" aria-selected="true" data-tab="desktop">Desktop apps</button>
-        <button role="tab" aria-selected="false" data-tab="chatgpt">ChatGPT desktop app</button>
-        <button role="tab" aria-selected="false" data-tab="code">Command line</button>
+      <div class="tabs" role="tablist" aria-label="Which app">
+        <button role="tab" aria-selected="true" aria-controls="tab-desktop" id="t-desktop" data-tab="desktop">Desktop apps</button>
+        <button role="tab" aria-selected="false" aria-controls="tab-chatgpt" id="t-chatgpt" tabindex="-1" data-tab="chatgpt">ChatGPT desktop app</button>
+        <button role="tab" aria-selected="false" aria-controls="tab-code" id="t-code" tabindex="-1" data-tab="code">Command line</button>
       </div>
-      <div class="panel" id="tab-desktop">
+      <div class="panel" role="tabpanel" aria-labelledby="t-desktop" id="tab-desktop">
         <p style="margin-top:10px">Open your app's MCP config file (usually under <b>Settings → Developer</b> or <b>MCP servers</b>) and add this entry with your token and school address. For Claude Desktop on Windows, use <code>"C:/Program Files/nodejs/npx.cmd"</code> instead of <code>"npx"</code>:</p>
 <pre><button class="copy">Copy</button>{
   "mcpServers": {
@@ -317,7 +323,7 @@ details .tbl{margin-top:12px}
 }</pre>
         <p class="tip">Then <b>fully quit</b> the app and reopen it. On Windows, use the tray icon → Quit; on macOS, press ⌘Q.</p>
       </div>
-      <div class="panel" id="tab-chatgpt" hidden>
+      <div class="panel" role="tabpanel" aria-labelledby="t-chatgpt" id="tab-chatgpt" hidden>
         <p style="margin-top:10px">Open <b>Settings → Plugins</b>, go to the <b>MCPs</b> tab and click <b>Add → Add MCP server</b>. Choose <b>STDIO</b> and fill in the form. On Windows, each argument goes in its own box:</p>
         <div class="tbl"><table>
           <tr><th>Box</th><th>What to type</th></tr>
@@ -331,7 +337,7 @@ details .tbl{margin-top:12px}
         </table></div>
         <p class="tip">Click <b>Save</b>, then start a <b>new chat</b>. Chats that were already open don't pick up new tools. If a normal chat doesn't show Canvas, try a <b>Codex</b> chat in the same app.</p>
       </div>
-      <div class="panel" id="tab-code" hidden>
+      <div class="panel" role="tabpanel" aria-labelledby="t-code" id="tab-code" hidden>
 <pre><button class="copy">Copy</button>npx -y canvas-lms-mcp-local@latest</pre>
         <p class="tip">Register this command as a <b>stdio</b> MCP server named <code>canvas</code>, with <code>CANVAS_API_TOKEN</code> and <code>CANVAS_BASE_URL</code> set in its environment.</p>
       </div>
@@ -339,7 +345,7 @@ details .tbl{margin-top:12px}
     </div></div>
     <div class="step"><div>
       <h3>Ask something</h3>
-      <p>Quit your AI app all the way and open it again. Then ask <b>“What's due this week?”</b> If it can't find Canvas, ask it to run <code>test_connection</code>, or see <a href="#help">the common fixes</a>.</p>
+      <p>Quit your AI app all the way and open it again. Then ask <b>“What's due this week?”</b> If it can't find Canvas, ask it to run <code>test_connection</code>, or see <a href="help/">the common fixes</a>. <a href="mailto:fireiscoolsolo@gmail.com?subject=Canvas%20MCP%3A%20stuck%20on%20step%203">Stuck here?</a></p>
     </div></div>
   </div>
   <p class="tip" style="margin-top:18px">Prefer running from source? See <a href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local#quick-start">the README</a>.</p>
@@ -359,7 +365,7 @@ details .tbl{margin-top:12px}
     <p>Checked in December 2026. AI companies change this often.</p></details>
   <details><summary>Is this allowed?</summary><p>That's up to your school. Some schools don't allow personal Canvas tokens or outside tools, and your academic integrity rules still apply to what you do with AI. This can't take quizzes: that's blocked on purpose. Instructure, the company behind Canvas, hasn't approved this project, and has <a href="https://www.instructure.com/policies/canvas-api-policy">its own rules for tools that use Canvas</a>.</p></details>
   <details><summary>Can it change things in my Canvas without asking?</summary><p>Submitting, posting, messaging, uploading and deleting show you a preview first. Small things that mostly only you see don't: marking something as read or done, stars, favorites, nicknames, to-do notes and your own calendar events. (Your teacher can see when a module item is marked done.) If your AI app can't ask you itself, the AI gets the preview and is told to ask you, so keep the app's own "ask before running" setting on. To block every change, set <code>CANVAS_ALLOW_WRITES=false</code>.</p></details>
-  <details><summary>How long does it keep working?</summary><p>Canvas makes student tokens stop after about a month. Canvas emails you a week before. Then you make a new token and put it in the same place.</p></details>
+  <details><summary>How long does it keep working?</summary><p>Canvas makes student tokens stop after about a month. Canvas emails you a week before, and in the last week your AI app tells you too. Then you make a new token and put it in the same place.</p></details>
   <details><summary>Who makes this, and who is it for?</summary><p>I'm a student too, and I make this in my free time. It's for college students, 18 and over: Claude is for adults only, and ChatGPT needs a parent's OK if you're under 18. Questions go to <a href="mailto:fireiscoolsolo@gmail.com">fireiscoolsolo@gmail.com</a>. Never send me your token, or anyone else. If you already did, delete it in Canvas under <b>Account → Settings</b>.</p></details>
 </div></section>
 
@@ -406,6 +412,7 @@ details .tbl{margin-top:12px}
   <div class="eyebrow">Configuration</div>
   <h2>Settings</h2>
   <p class="sub">Set these in the <code>env</code> block of your config (or in <code>.env</code> if you run from source). Only the first two are required.</p>
+  <details class="more"><summary>Show the settings and tool sets</summary>
   <div class="tbl"><table>
     <tr><th>Variable</th><th>Default</th><th>Description</th></tr>
     <tr><td><code>CANVAS_API_TOKEN</code> <span class="tag">required</span></td><td>—</td><td>Your Canvas personal access token</td></tr>
@@ -434,15 +441,17 @@ details .tbl{margin-top:12px}
     <li><b>Claude Desktop, Cursor, VS Code, Windsurf, Gemini CLI, LM Studio:</b> add <code>"CANVAS_PROFILE": "study"</code> inside <code>"env"</code> in the <code>canvas</code> entry.</li>
     <li><b>ChatGPT desktop app:</b> add <code>CANVAS_PROFILE = "study"</code> under <code>[mcp_servers.canvas.env]</code> in <code>config.toml</code>, or in the app: Settings → Plugins → MCPs, edit canvas, + Add environment variable.</li>
     <li><b>Claude Code:</b> <code>npx canvas-lms-mcp-local setup --apps claude-code --profile study</code></li>
-    <li><b>Claude Desktop extension:</b> in Claude, <b>Settings → Desktop app → Manage</b> next to Extensions (<b>Settings → Extensions</b> in older versions), then Canvas LMS → Which tools to turn on.</li>
+    <li><b>Claude Desktop extension:</b> in Claude, <b>Settings → Desktop app → Manage</b> next to Extensions (<b>Settings → Extensions</b> in older versions), then Canvas MCP (Canvas LMS in older versions) → Which tools to turn on.</li>
     <li><b>Remote server:</b> <code>CANVAS_PROFILE=study</code> in <code>.env</code>, then <code>canvas-lms-mcp-remote restart</code>. Or <code>canvas-lms-mcp-remote profile study</code>.</li>
   </ul>
+</details>
 </div></section>
 
 <section id="tools"><div class="wrap">
   <div class="eyebrow">Tools</div>
   <h2>242 tools in 16 groups</h2>
   <p class="sub">Covers what a student account can do, except taking quizzes, which is blocked on purpose. <code>raw_canvas_request</code> reaches the rest.</p>
+  <details class="more"><summary>Show the 16 groups</summary>
   <div class="tools">
     <div class="tool"><div class="top"><b>Content</b><span class="cnt">37</span></div><p>Files, pages, modules, captions, reading PDFs and slides, ePortfolios, exports</p></div>
     <div class="tool"><div class="top"><b>Identity</b><span class="cnt">28</span></div><p>Profile, token expiry, notification settings</p></div>
@@ -461,12 +470,14 @@ details .tbl{margin-top:12px}
     <div class="tool"><div class="top"><b>Meta</b><span class="cnt">5</span></div><p>Raw requests, diagnostics</p></div>
     <div class="tool"><div class="top"><b>Search</b><span class="cnt">3</span></div><p>Smart and keyword search</p></div>
   </div>
+</details>
 </div></section>
 
 <section id="help"><div class="wrap">
   <div class="eyebrow">Troubleshooting</div>
   <h2>If something's off</h2>
-  <p class="sub">The most common fixes.</p>
+  <p class="sub">The most common fixes. The <a href="help/">help page</a> has more, with updating, removing and refunds.</p>
+  <details class="more"><summary>Show the common fixes</summary>
   <div class="tbl"><table>
     <tr><th>Symptom</th><th>Fix</th></tr>
     <tr><td>Not sure what's wrong</td><td>Run <code>npx canvas-lms-mcp-local doctor</code>. It checks Node, each app's settings and your token, and says how to fix what it finds</td></tr>
@@ -478,12 +489,13 @@ details .tbl{margin-top:12px}
     <tr><td>There's no + New Access Token button</td><td>Your school has turned it off for students. Without a token this can't reach your Canvas. Your school's IT help desk can tell you more</td></tr>
     <tr><td>Where are the logs?</td><td>In your AI app's MCP log folder. Every line from this server starts with <code>[canvas-mcp]</code></td></tr>
   </table></div>
+</details>
 </div></section>
 
 </main>
 
 <footer><div class="wrap">
-  Not affiliated with Instructure, Anthropic or OpenAI. Canvas is a trademark of Instructure, Inc. · <a href="grades/">How grades are calculated</a> · <a href="privacy/">Privacy</a> · <a href="mailto:fireiscoolsolo@gmail.com">fireiscoolsolo@gmail.com</a><br>
+  Not affiliated with Instructure, Anthropic or OpenAI. Canvas is a trademark of Instructure, Inc. · <a href="grades/">How grades are calculated</a> · <a href="help/">Help</a> · <a href="token/">Canvas tokens</a> · <a href="schools/">For schools and parents</a> · <a href="privacy/">Privacy</a> · <a href="mailto:fireiscoolsolo@gmail.com">fireiscoolsolo@gmail.com</a><br>
   MIT licensed · <a href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local">Source</a> · <a href="https://fireiscoolsolo.github.io/canvas-lms-mcp-server/">Remote Edition</a>
 </div></footer>
 
@@ -497,11 +509,15 @@ details .tbl{margin-top:12px}
     try{localStorage.setItem('theme',next);}catch(e){}
   });
   // A link to a closed answer opens it.
-  function openAnswer(){var d=location.hash&&document.getElementById(location.hash.slice(1)); if(d&&d.tagName==='DETAILS') d.open=true;}
+  function openAnswer(){var d=location.hash&&document.getElementById(location.hash.slice(1)); if(!d) return; var box=d.closest('details')||(d.tagName==='SECTION'&&d.querySelector('details.more')); if(box){box.open=true;d.scrollIntoView();}}
   addEventListener('hashchange',openAnswer); openAnswer();
   document.querySelectorAll('.tabs button').forEach(function(b){
+    b.addEventListener('keydown',function(e){
+      var all=[].slice.call(document.querySelectorAll('.tabs button')), step={ArrowRight:1,ArrowLeft:-1}[e.key];
+      if(step){var next=all[(all.indexOf(b)+step+all.length)%all.length]; next.focus(); next.click();}
+    });
     b.addEventListener('click',function(){
-      document.querySelectorAll('.tabs button').forEach(function(x){x.setAttribute('aria-selected', x===b?'true':'false');});
+      document.querySelectorAll('.tabs button').forEach(function(x){x.setAttribute('aria-selected', x===b?'true':'false'); x.tabIndex = x===b?0:-1;});
       document.querySelectorAll('.panel').forEach(function(p){p.hidden = p.id !== 'tab-'+b.dataset.tab;});
     });
   });

@@ -1,6 +1,3 @@
-> [!TIP]
-> **Want it on your phone, on the web, or across several computers?** Go to the **[Remote Edition →](https://github.com/Fireiscoolsolo/canvas-lms-mcp-server)** ([website](https://fireiscoolsolo.github.io/canvas-lms-mcp-server/)). It has the same 242 tools, served over a password-protected tunnel with a status page, phone alerts and automatic failover between computers.
-
 <div align="center">
 
 <picture>
@@ -15,22 +12,16 @@
 242 tools · One-command setup · Nothing exposed to the internet
 
 [![npm](https://img.shields.io/npm/v/canvas-lms-mcp-local?logo=npm&color=CB3837)](https://www.npmjs.com/package/canvas-lms-mcp-local)
-[![npm downloads](https://img.shields.io/npm/dt/canvas-lms-mcp-local?label=npm%20downloads&logo=npm&color=CB3837)](https://www.npmjs.com/package/canvas-lms-mcp-local)
-[![npm downloads per month](https://img.shields.io/npm/dm/canvas-lms-mcp-local?label=npm%2Fmonth&color=CB3837)](https://npm-stat.com/charts.html?package=canvas-lms-mcp-local)
-[![Release downloads](https://img.shields.io/github/downloads/Fireiscoolsolo/canvas-lms-mcp-local/total?label=release%20downloads&logo=github)](https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/releases)
 [![Tests](https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/actions/workflows/test.yml/badge.svg)](https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/actions/workflows/test.yml)
-[![Free app for Windows and Mac](https://img.shields.io/badge/free%20app-Windows%20%7C%20Mac-5B4BDB)](https://fireiscoolsolo.github.io/canvas-lms-mcp-local/app/)
 [![Glama score](https://glama.ai/mcp/servers/Fireiscoolsolo/canvas-lms-mcp-local/badges/score.svg)](https://glama.ai/mcp/servers/Fireiscoolsolo/canvas-lms-mcp-local)
-[![GitHub stars](https://img.shields.io/github/stars/Fireiscoolsolo/canvas-lms-mcp-local?logo=github)](https://github.com/Fireiscoolsolo/canvas-lms-mcp-local)
-[![Node.js](https://img.shields.io/badge/node-%E2%89%A518-339933?logo=node.js&logoColor=white)](https://nodejs.org)
-[![MCP](https://img.shields.io/badge/MCP-stdio-2563EB)](https://modelcontextprotocol.io)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Website](https://img.shields.io/badge/docs-website-0EA5E9)](https://fireiscoolsolo.github.io/canvas-lms-mcp-local/)
-[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
 
-[Website](https://fireiscoolsolo.github.io/canvas-lms-mcp-local/) · [Quick start](#quick-start) · [Configuration](#configuration) · [Tools](#tools) · [Troubleshooting](#troubleshooting) · [Changelog](CHANGELOG.md)
+[Website](https://fireiscoolsolo.github.io/canvas-lms-mcp-local/) · [Quick start](#quick-start) · [Configuration](#configuration) · [Tools](#tools) · [Troubleshooting](#troubleshooting) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 </div>
+
+> [!TIP]
+> **Want it on your phone, on the web, or across several computers?** Go to the **[Remote Edition →](https://github.com/Fireiscoolsolo/canvas-lms-mcp-server)** ([website](https://fireiscoolsolo.github.io/canvas-lms-mcp-server/)). It has the same 242 tools, served over a password-protected tunnel with a status page, phone alerts and automatic failover between computers.
 
 > [!IMPORTANT]
 > **Check this first.** In Canvas, open **Account → Settings** and look for **+ New Access Token**. No button? Then your school has turned it off for students, and this won't work for you.
@@ -247,7 +238,7 @@ Some AI apps can only handle so many tools, and small local models do better wit
 - **Claude Desktop, Cursor, VS Code, Windsurf, LM Studio and most others:** add `"CANVAS_PROFILE": "study"` inside `"env"` in the `canvas` entry.
 - **ChatGPT desktop app:** add `CANVAS_PROFILE = "study"` under `[mcp_servers.canvas.env]` in `config.toml`, or in the app: **Settings → Plugins → MCPs**, edit **canvas**, **+ Add environment variable**.
 - **Claude Code:** `npx canvas-lms-mcp-local setup --apps claude-code --profile study`.
-- **Claude Desktop extension:** in Claude, **Settings → Desktop app → Manage** next to Extensions (**Settings → Extensions** in older versions), then **Canvas LMS → Which tools to turn on**.
+- **Claude Desktop extension:** in Claude, **Settings → Desktop app → Manage** next to Extensions (**Settings → Extensions** in older versions), then **Canvas MCP** (**Canvas LMS** in older versions) **→ Which tools to turn on**.
 - **Remote server:** `CANVAS_PROFILE=study` in `.env`, then `canvas-lms-mcp-remote restart`. Or `canvas-lms-mcp-remote profile study`.
 
 **Which profile for which app.** These limits were checked in November 2026 and can change.
