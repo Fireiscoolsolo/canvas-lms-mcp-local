@@ -31,7 +31,7 @@ const args = process.argv.slice(2).filter((a) => a !== '--stdio');
 /** Downloads/Canvas in the home folder, so files don't end up inside npx's cache. */
 function defaultDownloadDir() {
   const downloads = path.join(os.homedir(), 'Downloads');
-  return fs.existsSync(downloads) ? path.join(downloads, 'Canvas') : path.join(SCRIPT_DIR, 'canvas-downloads');
+  return fs.existsSync(downloads) ? path.join(downloads, 'Canvas') : path.join(os.homedir(), 'Canvas downloads');
 }
 
 if (args.length) {
@@ -55,6 +55,8 @@ if (args.length) {
     missingTokenHelp: 'Add it to your AI app\'s Canvas settings, or run: npx canvas-lms-mcp-local setup. On Windows, the free Canvas MCP Installer Assistant can set it up for you: https://fireiscoolsolo.github.io/canvas-lms-mcp-local/app/',
   });
 
+  // When the app closes during a question, writing to it fails. Without these, reporting that failure fails too, forever.
+  for (const pipe of [process.stdout, process.stderr]) pipe.on('error', () => {});
   process.on('uncaughtException', (e) => canvas.log(`uncaught: ${e.stack || e.message}`));
   process.on('unhandledRejection', (e) => canvas.log(`unhandled rejection: ${e?.stack || e}`));
 
