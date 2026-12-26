@@ -67,7 +67,7 @@ test('HTML becomes readable text that keeps structure', () => {
   assert.match(t, /^- Bring goggles$/m);
   assert.match(t, /\| Part \| Points \|\n\| --- \| --- \|\n\| Data \| 10 \|/);
   assert.match(t, /\[image: Diagram\]/);
-  assert.match(t, /\[embedded content: Lecture\]/);
+  assert.match(t, /\[embedded content: Lecture, https:\/\/video\.example\/1\]/);
   assert.ok(!t.includes('evil'));
   assert.ok(t.endsWith('—'));
 });
