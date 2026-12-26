@@ -3,6 +3,46 @@
 All notable changes to `canvas-lms-mcp-local`. The tools are shared with the Remote Edition
 ([canvas-lms-mcp-remote](https://github.com/Fireiscoolsolo/canvas-lms-mcp-server)), so most tool changes appear in both changelogs.
 
+## Unreleased
+
+### New
+- **Two new tools, 244 in all:** `list_open_work` (everything you still owe, in every course) and `read_module` (a whole module in one go).
+- **Courses by name.** "Biology" or "BIO 101" works wherever a tool asks for a course.
+- **More to read.** Scans and photos come through as pictures. Notebooks, spreadsheets, RTF, OpenDocument and e-books are read, captions become a transcript with times, and Word and PowerPoint keep their tables, notes, equations and slide order.
+- **Twelve new prompts**, among them exams, flashcards, summarizing a lecture, catching up when you're behind, start of term, group projects, peer reviews and bringing a grade back up.
+- **Grades and planning.** Several pretend scores at once, GPA with earlier terms and your school's own points, and study plans that make time for missing work and replace the blocks they made before.
+- **Hand in several files at once,** with files already in Canvas, and get a receipt back.
+- **Pages, files and announcements** can be attached from your AI app's attach menu.
+- **Keep a finished course.** `download_all_course_files` with `include_coursework` also saves your own work, scores and comments as one readable page.
+- `CANVAS_ALLOW_WRITES=personal` allows only the changes nobody else sees.
+- **Two schools side by side.** `setup --name college` adds a second Canvas next to the first. `token`, `remove` and `print-config` take `--name` too.
+- **New commands.** `token` replaces only the token, everywhere Canvas is set up. `remove` takes Canvas out of every app and out of the backups. `doctor --report` makes a report you can paste in public.
+- **`setup` knows more apps and cases:** GitHub Copilot, Zed and Antigravity, a second copy of Claude Desktop, tokens in files, and settings with comments, which it leaves alone.
+- A `Dockerfile`, for people who prefer that.
+
+### Fixed
+- **Grades the way Canvas counts them:** group weights, dropped scores, extra credit, excused work and pass/fail courses.
+- **Dates in your own time zone.** Today ends at 11:59 PM, also when the clocks change. Work that is excused, graded or checked off isn't planned or counted, and announcements aren't "due".
+- **A clear note when Canvas refuses something.** A part that couldn't be read is named and its number left out, and a refused token is an error, never "nothing due".
+- "What's new" reads on until your last check, and says when it had to stop.
+- Teacher text keeps its question numbers, powers, code and lists. Files in any alphabet are read.
+- Search finds words in any order and the words students use, covers the syllabus and modules, and says what it couldn't read.
+- A group discussion post goes to your own group, and the note to your teacher arrives where Canvas shows it.
+- Group pages and discussions work like a course's, and files are found when a course hides its Files page.
+- Several courses are read side by side, a file is downloaded once, and the tool list is about a tenth shorter.
+- Every app starts the newest version from npm, never a copy a project folder brought along, and starts offline too.
+- The server ends when the app closes. A read Canvas never answers doesn't hold up the others.
+
+### Security
+- **The question before a change shows everything:** the whole message, every person, the group and the course. A question that fails, times out or is answered after Stop sends nothing.
+- Work Canvas wouldn't count is refused before anything is uploaded.
+- The token never shows up in an error. Files that hold this server's token or other sign-ins are never uploaded.
+- Ticking off a module item asks first, because the teacher can see it.
+- `cross-spawn` and `hono` are updated.
+- ChatGPT asks before every tool that isn't read-only.
+- Only the newest backup of a settings file is kept, and moving the token to the password store takes it out of there.
+- The Claude extension comes with GitHub's signed proof of where it was built.
+
 ## 1.4.0
 
 ### New
