@@ -56,7 +56,7 @@
 - **Planner**: add your own to-do notes, check items off your Canvas To Do list, export deadlines to Google, Apple or Outlook calendars
 - **Study plans**: `study_plan` spreads study time before each deadline around your calendar; `schedule_study_plan` puts it on your Canvas calendar
 - **Grade intelligence**: `final_grade_scenarios` (what you need for each letter, with group weights), `what_if_grade`, `grade_impact_ranking`, `calculate_gpa`
-- **Assignments**: `assignment_brief` gives the instructions, rubric, late policy and linked files in one call
+- **Assignments**: `assignment_brief` gives the instructions, rubric, linked files and what the syllabus says about late work in one call
 - **Submissions, discussions and inbox**: submit, post and message, always after you confirm (apps that support it ask you directly)
 - **Content**: read lecture PDFs, Word docs and slides with `read_course_file`, plus pages, modules, captions and full course export
 - **Prompts and attachments**: one-click prompts like *Daily briefing*, *Start this assignment* and *Am I on track to pass?*, and attach a syllabus or assignment to a chat

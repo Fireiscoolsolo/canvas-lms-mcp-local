@@ -93,6 +93,9 @@ export function explainStatus(status, url, body, { base = '' } = {}) {
   if (status === 429 || (status === 403 && rateLimited)) {
     return `Canvas is rate-limiting requests right now. Wait a minute and try again; this server already slows itself down. ${where}`;
   }
+  if (lower.includes('require_initial_post')) {
+    return `You have to post in this discussion before you can read what others wrote. ${where}`;
+  }
   if (status === 401 || status === 403) {
     return `Canvas says your account isn't allowed to do this. Your school or teacher may have turned the feature off, or it's only for teachers. Nothing was changed. ${where}${said ? ` Canvas said: ${said}` : ''}`;
   }

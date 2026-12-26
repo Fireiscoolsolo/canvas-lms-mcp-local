@@ -110,7 +110,7 @@ export const FIELDS = {
   COURSE_FIELDS: ['id', 'name', 'course_code', 'workflow_state', 'start_at', 'end_at', 'term', 'enrollments', 'total_students', 'time_zone', 'public_description'],
   ASSIGN_FIELDS: ['id', 'name', 'due_at', 'lock_at', 'unlock_at', 'points_possible', 'grading_type', 'submission_types', 'html_url', 'has_submitted_submissions', 'published', 'assignment_group_id', 'omit_from_final_grade', 'allowed_attempts', 'submission', 'score_statistics', 'is_quiz_assignment'],
   SUB_FIELDS: ['id', 'assignment_id', 'user_id', 'submitted_at', 'score', 'grade', 'entered_score', 'entered_grade', 'workflow_state', 'late', 'missing', 'excused', 'attempt', 'seconds_late', 'points_deducted', 'grade_matches_current_submission', 'submission_type', 'preview_url', 'html_url', 'attachments', 'rubric_assessment'],
-  TOPIC_FIELDS: ['id', 'title', 'posted_at', 'last_reply_at', 'discussion_type', 'locked', 'pinned', 'require_initial_post', 'user_can_see_posts', 'discussion_subentry_count', 'read_state', 'unread_count', 'subscribed', 'html_url', 'assignment_id', 'is_announcement'],
+  TOPIC_FIELDS: ['id', 'title', 'posted_at', 'last_reply_at', 'discussion_type', 'locked', 'pinned', 'require_initial_post', 'user_can_see_posts', 'discussion_subentry_count', 'read_state', 'unread_count', 'subscribed', 'html_url', 'assignment_id', 'due_at', 'points_possible', 'is_announcement'],
   FILE_FIELDS: ['id', 'display_name', 'filename', 'content-type', 'size', 'url', 'created_at', 'updated_at', 'folder_id', 'locked_for_user', 'mime_class'],
   // Activity stream items about a submission carry the whole assignment, course and user, which made one page of the
   // stream about 200,000 characters on a real Canvas. These are the parts that say what happened.
@@ -265,7 +265,7 @@ export function createShared({ canvas, cfg, dates, fileLink = localFileLink, fet
     // Nothing is submitted until the file is attached to a submission, so steps 1 and 2 are safe to repeat.
     let slot;
     try {
-      slot = await canvas.post(endpoint, { name, size: stat.size, content_type: 'application/octet-stream', on_duplicate: 'rename', ...extra }, undefined, { repeatable: true });
+      slot = await canvas.post(endpoint, { name, size: stat.size, on_duplicate: 'rename', ...extra }, undefined, { repeatable: true });
     } catch (e) { throw failedAt(1, 'slot request', hostOf(cfg.base), e); }
     if (!slot?.upload_url) throw new CanvasError('Canvas did not return an upload URL. The assignment may not accept file uploads.');
 
@@ -294,17 +294,64 @@ export function createShared({ canvas, cfg, dates, fileLink = localFileLink, fet
     return confirmed;
   }
 
-  async function assignmentPreview(a) {
+  const HAND_IN = {
+    online_text_entry: 'text', online_url: 'a website link', online_upload: 'a file', student_annotation: 'an annotated document',
+    media_recording: 'audio or video', online_quiz: 'a quiz', discussion_topic: 'a discussion post', external_tool: 'work through another website', on_paper: 'paper', none: 'nothing online',
+  };
+
+  /**
+   * What a person should see before work is handed in. Throws when Canvas would refuse it, or would take it without it
+   * counting: Canvas checks file types only on its own page, so a wrong file would go through and look fine.
+   */
+  async function assignmentPreview(a, { type, files = [] } = {}) {
     const asg = await canvas.get(`/courses/${a.course_id}/assignments/${a.assignment_id}`, { include: ['submission'] });
+    const course = await canvas.get(`/courses/${a.course_id}`, null, { ttl: 600000 }).catch(() => null);
+    const sub = asg.submission || {};
+    const late = Boolean(asg.due_at) && new Date() > new Date(asg.due_at);
+    const limit = asg.allowed_attempts > 0 ? asg.allowed_attempts + (sub.extra_attempts || 0) : null;
+    const used = sub.attempt || 0;
+    if (type) {
+      const stop = (why) => new CanvasError(`"${asg.name}" ${why} Nothing was handed in.`, { code: 'BLOCKED' });
+      const closed = asg.locked_for_user ?? Boolean(asg.lock_at && Date.parse(asg.lock_at) < Date.now());
+      if (closed && asg.unlock_at && Date.parse(asg.unlock_at) > Date.now()) throw stop(`opens ${dates.friendly(asg.unlock_at)}.`);
+      if (closed) throw stop(`is closed${asg.lock_at && Date.parse(asg.lock_at) < Date.now() ? `: it closed ${dates.friendly(asg.lock_at)}` : ''}. Ask your teacher whether they can reopen it.`);
+      const types = asg.submission_types || [];
+      if (types.length && !types.includes(type)) throw stop(`doesn't take ${HAND_IN[type]}. It takes ${types.map((t) => HAND_IN[t] || t).join(' or ')}.`);
+      const allowed = (asg.allowed_extensions || []).map((x) => String(x).replace(/^\./, '').toLowerCase());
+      const wrong = type === 'online_upload' && allowed.length ? files.filter((f) => !allowed.includes(path.extname(f).slice(1).toLowerCase())) : [];
+      if (wrong.length) throw stop(`only takes ${allowed.join(', ')} files, and ${wrong.map((f) => path.basename(f)).join(', ')} isn't one.`);
+      if (limit && used >= limit) throw stop(`has no attempts left (${used} of ${limit} used).`);
+    }
+    const watch = [
+      late && `This is late: it was due ${dates.friendly(asg.due_at)}.`,
+      type && asg.group_category_id && !asg.grade_group_students_individually && 'This hands it in for your whole group.',
+      type && sub.submitted_at && `This replaces what you handed in ${dates.friendly(sub.submitted_at)} as your latest attempt.`,
+      type && limit && used === limit - 1 && 'This is your last attempt.',
+    ].filter(Boolean);
     return {
-      course_id: a.course_id, assignment: asg.name, assignment_id: asg.id,
+      watch_out: watch.length ? watch : undefined,
+      course: course?.name, course_id: a.course_id, assignment: asg.name, assignment_id: asg.id,
       due_at: asg.due_at, due_local: dates.localize(asg.due_at), due_in: dates.relativeDue(asg.due_at),
       points_possible: asg.points_possible,
-      accepted_submission_types: asg.submission_types,
-      allowed_attempts: asg.allowed_attempts,
-      attempts_used: asg.submission?.attempt || 0,
-      already_submitted_at: asg.submission?.submitted_at || null,
-      will_be_late: asg.due_at ? new Date() > new Date(asg.due_at) : false,
+      attempts: limit ? `${used} of ${limit} used` : `${used} used, no limit`,
+      attempts_used: used,
+      already_submitted_at: sub.submitted_at || null,
+      will_be_late: late,
+    };
+  }
+
+  /** What Canvas has after handing in, read back from Canvas itself: something a student can show a teacher. */
+  async function receipt(a, sent) {
+    const s = await canvas.get(`/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/self`, { include: ['submission_comments'] }, { ttl: 0 }).catch(() => null);
+    const plain = (t) => String(t ?? '').replace(/\s+/g, ' ').trim();
+    const got = s || sent || {};
+    return {
+      receipt: {
+        handed_in: dates.localize(got.submitted_at), submitted_at: got.submitted_at, attempt: got.attempt, late: got.late,
+        files: (got.attachments || []).map((f) => ({ name: f.display_name || f.filename, bytes: f.size })), url: got.url || undefined,
+        note_to_teacher_arrived: a.comment && s ? (s.submission_comments || []).some((c) => plain(c.comment) === plain(a.comment)) : undefined,
+      },
+      checked: s ? 'Read back from Canvas after handing in.' : "Canvas took it, but reading it back failed. Check get_my_submission before handing in again.",
     };
   }
 
@@ -429,5 +476,5 @@ export function createShared({ canvas, cfg, dates, fileLink = localFileLink, fet
   /** A link to a folder of saved files, where the app can open folders (same computer only); otherwise null. */
   const folderLink = (dir, name) => (fileLink.folders ? { type: 'resource_link', uri: pathToFileURL(dir).href, name, description: 'Folder on this computer' } : null);
 
-  return { uploadFile, filePreview, assignmentPreview, activeCourses, me, parts, plannerItem, dueWork, calendarEvents, announcements, fetchFile, readFile, saveDownload, downloadFolder, folderLink };
+  return { uploadFile, filePreview, assignmentPreview, receipt, activeCourses, me, parts, plannerItem, dueWork, calendarEvents, announcements, fetchFile, readFile, saveDownload, downloadFolder, folderLink };
 }

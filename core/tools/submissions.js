@@ -1,17 +1,31 @@
 // Submissions. Registered by core/index.js; ctx carries the shared client, helpers and config.
+import fs from 'node:fs';
+import path from 'node:path';
 import { z } from 'zod';
+import { extractFileText, MAX_FILE_BYTES } from '../file-text.js';
 
 export default function register(ctx) {
-  const { tool, get, canvas, ok, fail, pick, fence, fenceProse, html2text, assertClean, localize, ID, COURSE, LIMIT, TOKEN, DOWNLOAD_DIR, uploadFile, filePreview, assignmentPreview, SUB_FIELDS, saveDownload, omitEmpty, activeCourses, me, parts, CanvasError } = ctx;
+  const { tool, get, canvas, ok, fail, pick, fence, fenceProse, html2text, assertClean, localize, ID, COURSE, LIMIT, TOKEN, DOWNLOAD_DIR, uploadFile, filePreview, assignmentPreview, receipt, textToHtml, SUB_FIELDS, saveDownload, omitEmpty, activeCourses, me, parts, CanvasError } = ctx;
 
   const D = 'submissions';
 
   get({ name: 'get_my_submission', group: D, comments: true, description: 'Your submission for one assignment: score, grade, lateness, deductions, attachments, and instructor comments.', path: (a) => `/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/self`, schema: { course_id: COURSE, assignment_id: ID }, params: () => ({ include: ['submission_comments', 'rubric_assessment', 'assignment', 'submission_html_comments', 'full_rubric_assessment'] }), fields: [...SUB_FIELDS, 'submission_comments', 'body'], fenceFields: ['body'] });
-  get({ name: 'list_my_submissions', group: D, description: 'All of your submissions in a course at once, with scores and status.', path: (a) => `/courses/${a.course_id}/students/submissions`, schema: { course_id: COURSE, limit: LIMIT }, params: () => ({ student_ids: ['self'], include: ['assignment'], per_page: 100 }), paginate: true, max: 200, fields: [...SUB_FIELDS, 'assignment'] });
+  tool({
+    name: 'list_my_submissions', group: D,
+    description: 'All of your submissions in a course at once, with scores and status.',
+    schema: { course_id: COURSE, limit: LIMIT },
+    handler: async (a) => {
+      const rows = await canvas.paginate(`/courses/${a.course_id}/students/submissions`, { student_ids: ['self'], include: ['assignment'], per_page: 100 }, { max: a.limit || 200 });
+      return ok(omitEmpty(rows.map((s) => ({
+        assignment: s.assignment?.name, assignment_id: s.assignment_id ?? s.assignment?.id, due_at: s.assignment?.due_at, due_local: localize(s.assignment?.due_at), points_possible: s.assignment?.points_possible,
+        ...pick(s, ['submitted_at', 'score', 'grade', 'workflow_state', 'late', 'missing', 'excused', 'redo_request', 'attempt', 'points_deducted', 'submission_type']),
+      }))));
+    },
+  });
   get({ name: 'get_submission_summary', group: D, description: 'Aggregate graded/ungraded/not-submitted counts for an assignment.', path: (a) => `/courses/${a.course_id}/assignments/${a.assignment_id}/submission_summary`, schema: { course_id: COURSE, assignment_id: ID } });
   get({ name: 'get_submission_history', group: D, comments: true, description: 'All prior attempts/versions of your submission for an assignment.', path: (a) => `/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/self`, schema: { course_id: COURSE, assignment_id: ID }, params: () => ({ include: ['submission_history'] }), fields: ['id', 'attempt', 'submission_history'] });
   get({ name: 'list_submission_attachments', group: D, description: 'Files attached to your submission for an assignment.', path: (a) => `/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/self`, schema: { course_id: COURSE, assignment_id: ID }, fields: ['id', 'attempt', 'attachments'] });
-  get({ name: 'get_originality_report', group: D, description: 'Plagiarism/originality score for a submission, if Turnitin or a similar tool is enabled on the assignment.', path: (a) => `/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/self`, schema: { course_id: COURSE, assignment_id: ID }, params: () => ({ include: ['originality_report'] }), fields: ['id', 'has_originality_report', 'turnitin_data', 'attachments'] });
+  get({ name: 'get_originality_report', group: D, description: 'Plagiarism/originality score for a submission, if Turnitin or a similar tool is enabled on the assignment.', path: (a) => `/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/self`, schema: { course_id: COURSE, assignment_id: ID }, fields: ['id', 'has_originality_report', 'turnitin_data', 'vericite_data'] });
   get({ name: 'get_rubric_assessment', group: D, comments: true, description: 'The rubric scoring your instructor applied to your submission, criterion by criterion with comments.', path: (a) => `/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/self`, schema: { course_id: COURSE, assignment_id: ID }, params: () => ({ include: ['full_rubric_assessment', 'rubric_assessment'] }), fields: ['id', 'score', 'grade', 'rubric_assessment', 'full_rubric_assessment'] });
 
   tool({
@@ -83,33 +97,79 @@ export default function register(ctx) {
 
   // --- Submitting work (confirm-gated) ---------------------------------------
 
+  const NOTE = z.string().optional().describe('Optional note to the teacher, sent as a comment.');
+  /** One request that hands work in. Canvas reads the note next to `submission`, and ignores it inside. */
+  const handIn = async (a, submission) => {
+    const r = await canvas.post(`/courses/${a.course_id}/assignments/${a.assignment_id}/submissions`, { submission, comment: a.comment ? { text_comment: a.comment } : undefined });
+    return ok(omitEmpty(await receipt(a, r)), 'Submitted.');
+  };
+  const words = (t) => (html2text(textToHtml(t)).match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length;
+
   const submitText = async (a) => {
     assertClean(a.body, 'submission body');
-    const r = await canvas.post(`/courses/${a.course_id}/assignments/${a.assignment_id}/submissions`, { submission: { submission_type: 'online_text_entry', body: a.body, comment: a.comment ? { text_comment: a.comment } : undefined } });
-    return ok(pick(r, SUB_FIELDS), 'Submitted.');
+    await assignmentPreview(a, { type: 'online_text_entry' });
+    return handIn(a, { submission_type: 'online_text_entry', body: textToHtml(a.body) });
   };
-  submitText.preview = async (a) => ({ ...(await assignmentPreview(a)), submission_type: 'online_text_entry', body_length: String(a.body || '').length, body_preview: String(a.body || '').slice(0, 500) });
-  tool({ name: 'submit_assignment_text', group: D, write: true, confirm: true, description: 'Submit a text-entry assignment. The text is uploaded exactly as given; this tool does not author anything.', schema: { course_id: COURSE, assignment_id: ID, body: z.string().describe('The submission text (HTML allowed)'), comment: z.string().optional().describe('Optional comment to the instructor') }, handler: submitText });
+  submitText.preview = async (a) => ({ ...(await assignmentPreview(a, { type: 'online_text_entry' })), submission_type: 'online_text_entry', words: words(a.body), text: String(a.body || ''), note_to_teacher: a.comment });
+  tool({ name: 'submit_assignment_text', group: D, write: true, confirm: true, description: 'Submit a text-entry assignment. The text is uploaded as given; this tool does not author anything.', schema: { course_id: COURSE, assignment_id: ID, body: z.string().describe('The submission text. Plain text keeps its paragraphs; HTML is allowed.'), comment: NOTE }, handler: submitText });
 
   const submitUrl = async (a) => {
-    const r = await canvas.post(`/courses/${a.course_id}/assignments/${a.assignment_id}/submissions`, { submission: { submission_type: 'online_url', url: a.url, comment: a.comment ? { text_comment: a.comment } : undefined } });
-    return ok(pick(r, SUB_FIELDS), 'Submitted.');
+    await assignmentPreview(a, { type: 'online_url' });
+    return handIn(a, { submission_type: 'online_url', url: a.url });
   };
-  submitUrl.preview = async (a) => ({ ...(await assignmentPreview(a)), submission_type: 'online_url', url: a.url });
-  tool({ name: 'submit_assignment_url', group: D, write: true, confirm: true, description: 'Submit a URL for a website-submission assignment.', schema: { course_id: COURSE, assignment_id: ID, url: z.string(), comment: z.string().optional() }, handler: submitUrl });
+  submitUrl.preview = async (a) => ({ ...(await assignmentPreview(a, { type: 'online_url' })), submission_type: 'online_url', url: a.url, note_to_teacher: a.comment });
+  tool({ name: 'submit_assignment_url', group: D, write: true, confirm: true, description: 'Submit a URL for a website-submission assignment.', schema: { course_id: COURSE, assignment_id: ID, url: z.string(), comment: NOTE }, handler: submitUrl });
 
-  const submitFile = async (a) => {
-    const file = await uploadFile(`/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/self/files`, a.file_path);
-    let r;
-    try {
-      r = await canvas.post(`/courses/${a.course_id}/assignments/${a.assignment_id}/submissions`, { submission: { submission_type: 'online_upload', file_ids: [file.id], comment: a.comment ? { text_comment: a.comment } : undefined } });
-    } catch (e) {
-      throw new CanvasError(`The file uploaded (file id ${file.id}), but creating the submission failed: ${e.message} Check get_my_submission before trying again, so nothing is submitted twice.`, { status: e.status, code: e.code, attempts: e.attempts, host: e.host, step: 'submission create' });
-    }
-    return ok({ uploaded: { id: file.id, filename: file.filename, size: file.size }, submission: pick(r, SUB_FIELDS) }, 'Submitted.');
+  /** The files of one submission: on this computer, or already uploaded to Canvas. */
+  const filesFor = async (a) => {
+    const local = [...new Set([a.file_path, ...(a.file_paths || [])].filter(Boolean))];
+    if (!local.length && !a.file_ids?.length) throw new CanvasError('Say which file to hand in: file_path, file_paths or file_ids. Nothing was handed in.');
+    const uploaded = [];
+    for (const id of a.file_ids || []) uploaded.push(await canvas.get(`/files/${id}`));
+    return { local, uploaded, names: [...local.map((f) => path.basename(f)), ...uploaded.map((f) => f.display_name || f.filename || '')] };
   };
-  submitFile.preview = async (a) => ({ ...filePreview(a.file_path), ...(await assignmentPreview(a)), submission_type: 'online_upload' });
-  tool({ name: 'submit_assignment_file', group: D, write: true, confirm: true, description: 'Upload a local file and submit it to an assignment.', schema: { course_id: COURSE, assignment_id: ID, file_path: z.string().describe('Absolute path to the local file'), comment: z.string().optional() }, handler: submitFile });
+  const submitFile = async (a) => {
+    const { local, uploaded, names } = await filesFor(a);
+    await assignmentPreview(a, { type: 'online_upload', files: names });
+    const ids = [];
+    for (const f of local) ids.push((await uploadFile(`/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/self/files`, f)).id);
+    ids.push(...uploaded.map((f) => f.id));
+    try {
+      return await handIn(a, { submission_type: 'online_upload', file_ids: ids });
+    } catch (e) {
+      throw new CanvasError(`The file uploaded (file id ${ids.join(', ')}), but creating the submission failed: ${e.message} Check get_my_submission before trying again, so nothing is submitted twice.`, { status: e.status, code: e.code, attempts: e.attempts, host: e.host, step: 'submission create' });
+    }
+  };
+  /** How many words a document on this computer has, for checking against the instructions. Nothing for other files. */
+  const wordsIn = async (f) => {
+    try {
+      if (fs.statSync(f).size > MAX_FILE_BYTES) return undefined;
+      const r = await extractFileText(fs.readFileSync(f), { name: path.basename(f), html2text });
+      return (r.text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length || undefined;
+    } catch { return undefined; }
+  };
+  submitFile.preview = async (a) => {
+    const { local, uploaded, names } = await filesFor(a);
+    const onDisk = [];
+    for (const f of local) { const p = filePreview(f); onDisk.push(omitEmpty({ name: path.basename(f), ...p, words: await wordsIn(p.file_path) })); }
+    return {
+      ...(await assignmentPreview(a, { type: 'online_upload', files: names })), submission_type: 'online_upload',
+      ...(onDisk.length === 1 && !uploaded.length ? onDisk[0] : { files: [...onDisk, ...uploaded.map((f) => ({ name: f.display_name || f.filename, file_id: f.id, file_size_bytes: f.size }))] }),
+      note_to_teacher: a.comment,
+    };
+  };
+  tool({
+    name: 'submit_assignment_file', group: D, write: true, confirm: true,
+    description: 'Upload one or more local files and hand them in as one submission. Everything for one attempt goes in one call: a second call replaces the first.',
+    schema: {
+      course_id: COURSE, assignment_id: ID,
+      file_path: z.string().optional().describe('Absolute path to the local file'),
+      file_paths: z.array(z.string()).max(20).optional().describe('Several local files, handed in together.'),
+      file_ids: z.array(z.string()).max(20).optional().describe('Files already in Canvas, such as the file_id from upload_submission_file.'),
+      comment: NOTE,
+    },
+    handler: submitFile,
+  });
 
   tool({ name: 'upload_submission_file', group: D, write: true, confirm: true, preview: async (a) => ({ action: 'UPLOAD this file to Canvas, without submitting it', ...filePreview(a.file_path) }), description: 'Upload a file into an assignment submission slot WITHOUT submitting. Returns a file_id you can submit later.', schema: { course_id: COURSE, assignment_id: ID, file_path: z.string() }, handler: async (a) => ok(pick(await uploadFile(`/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/self/files`, a.file_path), ['id', 'filename', 'size', 'content-type', 'url'])) });
 
@@ -118,7 +178,7 @@ export default function register(ctx) {
     const r = await canvas.put(`/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/self`, { comment: { text_comment: a.comment, file_ids: a.file_ids } });
     return ok(pick(r, ['id', 'submission_comments']), 'Comment posted.');
   };
-  postComment.preview = async (a) => ({ ...(await assignmentPreview(a)), action: 'post comment visible to instructor', comment: a.comment, attached_file_ids: a.file_ids });
+  postComment.preview = async (a) => ({ ...(await assignmentPreview(a)), action: 'POST a comment your teacher can see', comment: a.comment, attached_file_ids: a.file_ids });
   tool({ name: 'post_submission_comment', group: D, write: true, confirm: true, description: 'Post a comment on your own submission. Your instructor sees this.', schema: { course_id: COURSE, assignment_id: ID, comment: z.string(), file_ids: z.array(z.string()).optional() }, handler: postComment });
 
   tool({ name: 'upload_comment_attachment', group: D, write: true, confirm: true, preview: async (a) => ({ action: 'UPLOAD this file to attach to a submission comment', ...filePreview(a.file_path) }), description: 'Upload a file to attach to a submission comment.', schema: { course_id: COURSE, assignment_id: ID, file_path: z.string() }, handler: async (a) => ok(pick(await uploadFile(`/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/self/comments/files`, a.file_path), ['id', 'filename', 'size', 'url'])) });
@@ -137,12 +197,13 @@ export default function register(ctx) {
   const submitAnnotation = async (a) => {
     const asg = await canvas.get(`/courses/${a.course_id}/assignments/${a.assignment_id}`);
     if (!asg.annotatable_attachment_id) return fail('This assignment is not a student-annotation assignment.');
-    const r = await canvas.post(`/courses/${a.course_id}/assignments/${a.assignment_id}/submissions`, { submission: { submission_type: 'student_annotation', annotatable_attachment_id: asg.annotatable_attachment_id }, comment: a.comment ? { text_comment: a.comment } : undefined });
-    return ok(pick(r, SUB_FIELDS), 'Submitted your annotated document.');
+    await assignmentPreview(a, { type: 'student_annotation' });
+    return handIn(a, { submission_type: 'student_annotation', annotatable_attachment_id: asg.annotatable_attachment_id });
   };
   submitAnnotation.preview = async (a) => {
     const asg = await canvas.get(`/courses/${a.course_id}/assignments/${a.assignment_id}`);
-    return omitEmpty({ ...(await assignmentPreview(a)), submission_type: 'student_annotation', document_to_annotate: asg.annotatable_attachment_id ? `file ${asg.annotatable_attachment_id}` : 'none: this is not an annotation assignment', reminder: 'Make your notes on the document in Canvas first; this hands in what you have marked up so far.' });
+    if (!asg.annotatable_attachment_id) throw new CanvasError('This assignment is not a student-annotation assignment.');
+    return omitEmpty({ ...(await assignmentPreview(a, { type: 'student_annotation' })), submission_type: 'student_annotation', document_to_annotate: `file ${asg.annotatable_attachment_id}`, note_to_teacher: a.comment, reminder: 'Make your notes on the document in Canvas first; this hands in what you have marked up so far.' });
   };
   tool({ name: 'submit_annotation_assignment', group: D, write: true, confirm: true, description: 'Hand in a student-annotation assignment (where you mark up a document inside Canvas). Do the annotating in Canvas first; this submits what is there.', schema: { course_id: COURSE, assignment_id: ID, comment: z.string().optional() }, handler: submitAnnotation });
 }
