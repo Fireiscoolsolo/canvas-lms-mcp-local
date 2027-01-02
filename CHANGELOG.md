@@ -20,6 +20,7 @@ All notable changes to `canvas-lms-mcp-local`. The tools are shared with the Rem
 - **`setup` knows more apps and cases:** GitHub Copilot, Zed and Antigravity, a second copy of Claude Desktop, tokens in files, and settings with comments, which it leaves alone.
 - Devin Desktop, which used to be Windsurf, is found in its new folder.
 - A `Dockerfile`, for people who prefer that.
+- **Node.js 22 is now the oldest version this is made for,** because older ones get no security fixes any more. The server still starts on those and says so once.
 
 ### Fixed
 - **Grades the way Canvas counts them:** group weights, dropped scores, extra credit, excused work and pass/fail courses.
