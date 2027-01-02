@@ -6,7 +6,7 @@ All notable changes to `canvas-lms-mcp-local`. The tools are shared with the Rem
 ## Unreleased
 
 ### New
-- **Two new tools, 244 in all:** `list_open_work` (everything you still owe, in every course) and `read_module` (a whole module in one go).
+- **Two new tools:** `list_open_work` (everything you still owe, in every course) and `read_module` (a whole module in one go). `list_eportfolios` and `get_eportfolio_pages` are gone, because Canvas ended ePortfolios on December 30, 2026, so there are still 242 in all.
 - **Courses by name.** "Biology" or "BIO 101" works wherever a tool asks for a course.
 - **More to read.** Scans and photos come through as pictures. Notebooks, spreadsheets, RTF, OpenDocument and e-books are read, captions become a transcript with times, and Word and PowerPoint keep their tables, notes, equations and slide order.
 - **Twelve new prompts**, among them exams, flashcards, summarizing a lecture, catching up when you're behind, start of term, group projects, peer reviews and bringing a grade back up.

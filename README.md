@@ -9,7 +9,7 @@
 
 **Use Canvas from your AI assistant on your own computer. No tunnel, no passwords, no background service.**
 
-244 tools · One-command setup · Nothing exposed to the internet
+242 tools · One-command setup · Nothing exposed to the internet
 
 [![npm](https://img.shields.io/npm/v/canvas-lms-mcp-local?logo=npm&color=CB3837)](https://www.npmjs.com/package/canvas-lms-mcp-local)
 [![Tests](https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/actions/workflows/test.yml/badge.svg)](https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/actions/workflows/test.yml)
@@ -21,7 +21,7 @@
 </div>
 
 > [!TIP]
-> **Want it on your phone, on the web, or across several computers?** Go to the **[Remote Edition →](https://github.com/Fireiscoolsolo/canvas-lms-mcp-server)** ([website](https://fireiscoolsolo.github.io/canvas-lms-mcp-server/)). It has the same 244 tools, served over a password-protected tunnel with a status page, phone alerts and automatic failover between computers.
+> **Want it on your phone, on the web, or across several computers?** Go to the **[Remote Edition →](https://github.com/Fireiscoolsolo/canvas-lms-mcp-server)** ([website](https://fireiscoolsolo.github.io/canvas-lms-mcp-server/)). It has the same 242 tools, served over a password-protected tunnel with a status page, phone alerts and automatic failover between computers.
 
 > [!IMPORTANT]
 > **Check this first.** In Canvas, open **Account → Settings** and look for **+ New Access Token**. No button? Then your school has turned it off for students, and this won't work for you.
@@ -63,7 +63,7 @@
 
 ```
  Your AI app (MCP client)      ──stdio──►  node index.js  ──HTTPS──►  your school's Canvas API
-        (starts the server)              (244 tools, runs only
+        (starts the server)              (242 tools, runs only
                                           while your app is open)
 ```
 
@@ -264,8 +264,8 @@ Some AI apps can only handle so many tools, and small local models do better wit
 | 2 | `core` | A bit of everything, including turning in work and sending messages. | 51 |
 | 3 | `study` | Planning your week and studying: planner, calendar, study plans, course files and pages. | 40 |
 | 4 | `grades` | Grades and feedback: scores, what-if, what you need on the final, rubrics and comments. | 32 |
-| 5 | `readonly` | Everything that only looks. Nothing in Canvas can change. | 179 |
-| 6 | `full` | Every tool. The default. | 244 |
+| 5 | `readonly` | Everything that only looks. Nothing in Canvas can change. | 177 |
+| 6 | `full` | Every tool. The default. | 242 |
 <!-- profiles:end -->
 
 - Not set means `full`: every tool, as before.
@@ -306,7 +306,7 @@ Some AI apps can only handle so many tools, and small local models do better wit
 | Discussions | 21 | `get_full_topic_view`, replies, school-wide announcements, mark announcements read |
 | Inbox | 14 | messaging, `find_recipients`, threads |
 | Calendar | 11 | events, office-hours booking |
-| Content | 38 | `read_module`, `next_module_items`, files, pages, modules, captions, ePortfolios, `read_course_file` for PDF, Office, OpenDocument, e-books, notebooks and captions, course export |
+| Content | 36 | `read_module`, `next_module_items`, files, pages, modules, captions, `read_course_file` for PDF, Office, OpenDocument, e-books, notebooks and captions, course export |
 | Groups | 11 | group workspaces |
 | Rubrics | 11 | peer reviews |
 | Search | 3 | `smart_search` with keyword fallback |
@@ -376,7 +376,7 @@ Start with **`npx canvas-lms-mcp-local doctor`**: it checks everything below and
 | Changes to the code don't take effect | Restart your AI app, because tool lists are loaded when it connects |
 | Where are the logs? | `doctor` shows the last things that failed. Claude Desktop keeps the full log in `%APPDATA%\Claude\logs\mcp-server-canvas.log` on Windows and `~/Library/Logs/Claude/mcp-server-canvas.log` on a Mac. Every line from this server starts with `[canvas-mcp]` |
 
-**Known limits:** a student token can't reach admin endpoints, gradebook history, course analytics or quiz statistics. `smart_search` is a Canvas beta feature and often returns 404. Canvas doesn't let other apps add ePortfolio entries.
+**Known limits:** a student token can't reach admin endpoints, gradebook history, course analytics or quiz statistics. `smart_search` is a Canvas beta feature and often returns 404.
 
 ## Uninstall
 

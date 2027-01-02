@@ -9,7 +9,7 @@ import { PROFILES, resolveProfile } from '../../core/profiles.js';
 const text = (r) => (r.content || []).map((c) => c.text || '').join('\n');
 
 // How many tools each profile turns on. Changing one means re-making the profile tables in the READMEs and websites.
-const COUNTS = { essentials: 25, core: 51, study: 40, grades: 32, readonly: 179, full: 244 };
+const COUNTS = { essentials: 25, core: 51, study: 40, grades: 32, readonly: 177, full: 242 };
 
 // The core profile as 1.3.0 shipped it plus what was added since, written out again so nothing drops out unnoticed.
 const CORE = [

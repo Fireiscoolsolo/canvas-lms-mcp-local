@@ -97,7 +97,6 @@ test('descriptions warn about what a student could not know', async () => {
     assert.match(about.list_upcoming_events, /7 days|a week/);
     for (const n of ['get_my_quiz_submission', 'list_my_quiz_submissions']) assert.match(about[n], /time (has )?r[ua]n out/);
     assert.match(about.get_calendar_feed_url, /private/i);
-    for (const n of ['list_eportfolios', 'get_eportfolio_pages']) assert.match(about[n], /December 30, 2026/);
   } finally { await c.close(); }
   const link = await run(null, 'get_calendar_feed_url', {});
   assert.match(text(link), /new token/);

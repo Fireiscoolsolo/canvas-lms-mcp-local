@@ -32,7 +32,7 @@ export function sample(id = '1') {
 
 const SINGULAR = /\/(self|profile|settings|quota|summary|todo_item_count|unread_count|late_policy|permissions|progress|course_pacing|syllabus|public_url|time|view|submission|whoami|smartsearch|module_item_sequence|sessionless_launch|custom_data|course_nicknames\/\d+)$|\/\d+$|\/submissions\/self$/;
 
-const KNOWN = /^\/(courses|users|files|folders|groups|accounts|conversations|calendar_events|appointment_groups|planner|planner_notes|announcements|submissions|media_objects|sections|eportfolios|outcomes|outcome_groups|polls|search|progress|content_exports|brand_variables|dashboard|feeds|audit|group_categories|quiz_submissions|smartsearch|error_reports|comm_messages|media_tracks|new_user_tutorial_statuses|features|external_tools|epub_exports)(\/|$|\?)/;
+const KNOWN = /^\/(courses|users|files|folders|groups|accounts|conversations|calendar_events|appointment_groups|planner|planner_notes|announcements|submissions|media_objects|sections|outcomes|outcome_groups|polls|search|progress|content_exports|brand_variables|dashboard|feeds|audit|group_categories|quiz_submissions|smartsearch|error_reports|comm_messages|media_tracks|new_user_tutorial_statuses|features|external_tools|epub_exports)(\/|$|\?)/;
 const ASK_FOR = [['syllabus_body', 'syllabus_body'], ['submission', 'submission'], ['assignments', 'assignments']];
 const TEACHERS = /^\/courses\/[^/]+\/(late_policy|rubrics(\/[^/]+)?|group_categories|course_pacing(\/.*)?|blackout_dates|quizzes\/[^/]+\/ip_filters|assignments\/[^/]+\/submission_summary)$/;
 
