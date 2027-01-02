@@ -329,7 +329,7 @@ Everything is made for a student's own account.
 
 The server also adds these to your AI app's menus. They don't count as tools.
 
-- **Prompts**: *Daily briefing*, *Plan my week*, *Plan my study blocks*, *What did I miss?*, *Start this assignment*, *Prep me for an exam*, *How are my grades?*, *Am I on track to pass?*, *Catch me up on a course*, *Draft an email to my professor*, *Semester wrap-up*, *Quiz me*, *Check my draft*, *Weekly review*, *What does my feedback say?*, *When are my exams?*, *Make flashcards*, *Summarize a lecture*, *Help me reply in a discussion*, *I'm behind. Where do I start?*, *Start of term*, *Plan our group project*, *Do a peer review*, *Weekly summary for a parent*, *Draw my dashboard*, *Remember it for good* and *Bring my grade back up*. Each one tells the assistant which tools to use, and course names autocomplete. A prompt only shows up when the [tool profile](#tool-profiles) has every tool it uses.
+- **Prompts**: *Daily briefing*, *Plan my week*, *Plan my study blocks*, *What did I miss?*, *Start this assignment*, *Prep me for an exam*, *How are my grades?*, *Am I on track to pass?*, *Catch me up on a course*, *Draft an email to my professor*, *Semester wrap-up*, *Quiz me*, *Check my draft*, *Weekly review*, *What does my feedback say?*, *When are my exams?*, *Make flashcards*, *Summarize a lecture*, *Help me reply in a discussion*, *I'm behind. Where do I start?*, *Start of term*, *Plan our group project*, *Do a peer review*, *Weekly summary for a parent*, *Draw my dashboard*, *Remember it for good* and *Bring my grade back up*. Each one tells the assistant which tools to use, and course names autocomplete. A prompt shows up when the [tool profile](#tool-profiles) has the tools it can't do without, and leaves out the steps that need others.
 - **Attachments**: attach a course syllabus, an assignment due in the next 14 days, or a page, file or announcement from the last weeks to a chat the same way you'd attach a file.
 
 Apps that support MCP prompts and resources, such as Claude Desktop, show them in the **+** menu.
@@ -376,7 +376,7 @@ Start with **`npx canvas-lms-mcp-local doctor`**: it checks everything below and
 | Changes to the code don't take effect | Restart your AI app, because tool lists are loaded when it connects |
 | Where are the logs? | `doctor` shows the last things that failed. Claude Desktop keeps the full log in `%APPDATA%\Claude\logs\mcp-server-canvas.log` on Windows and `~/Library/Logs/Claude/mcp-server-canvas.log` on a Mac. Every line from this server starts with `[canvas-mcp]` |
 
-**Known limits:** a student token can't reach admin endpoints, gradebook history, course analytics or quiz statistics. `smart_search` is a Canvas beta feature and often returns 404.
+**Known limits:** a student token can't reach admin endpoints, gradebook history, course analytics or quiz statistics. `smart_search` uses a Canvas beta feature that many schools don't have, and searches by keyword there.
 
 ## Uninstall
 
