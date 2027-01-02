@@ -685,6 +685,50 @@ test('a file submission is refused if the file changed after the preview, even a
   }
 });
 
+test('what changes while the app\'s question is open is shown again before anything is sent', async () => {
+  const uploaded = [];
+  const asked = [];
+  let file, answers;
+  const wrapFetch = (base) => async (url, opts) => { if (opts.body instanceof FormData) uploaded.push(await opts.body.get('file').text()); return base(url, opts); };
+  const onElicit = (req) => { asked.push(req.params.message); return answers.shift()(); };
+  const yes = () => ({ action: 'accept', content: {} });
+  const { client, dir, close } = await connect({ override: uploadHandshake, clientCapabilities: { elicitation: {} }, onElicit, wrapFetch });
+  try {
+    file = path.join(dir, 'essay.txt');
+    const upload = async (...list) => {
+      fs.writeFileSync(file, 'the whole essay');
+      answers = list;
+      asked.length = uploaded.length = 0;
+      return client.callTool({ name: 'upload_to_my_files', arguments: { file_path: file } });
+    };
+    const edited = () => { fs.writeFileSync(file, 'the half essay!'); return yes(); };
+    await upload(yes);
+    assert.deepEqual([asked.length, uploaded], [1, ['the whole essay']], 'nothing changed, so one question is enough');
+    const no = await upload(edited, () => ({ action: 'decline' }));
+    assert.deepEqual([asked.length, uploaded], [2, []]);
+    assert.match(asked[1], /changed while this question was open/);
+    assert.notEqual(/sha256: (\w+)/.exec(asked[0])[1], /sha256: (\w+)/.exec(asked[1])[1]);
+    assert.match(text(no), /Nothing was sent to Canvas/);
+    await upload(edited, yes);
+    assert.deepEqual([asked.length, uploaded], [2, ['the half essay!']], 'the second yes is for the new file');
+    const gone = await upload(() => { fs.rmSync(file); return yes(); });
+    assert.equal(gone.isError, true);
+    assert.deepEqual(uploaded, []);
+  } finally {
+    await close();
+  }
+  let due = '2026-11-20T00:00:00Z';
+  const calls = [];
+  const essay = (method, p) => (method === 'GET' && p === '/courses/1/assignments/1' ? { body: { id: '1', name: 'Essay', due_at: due, submission_types: ['online_text_entry'], submission: { attempt: 0 } } } : null);
+  const other = await connect({ calls, override: essay, clientCapabilities: { elicitation: {} }, onElicit: () => { if (due.startsWith('2026-12')) return { action: 'decline' }; due = '2026-12-01T00:00:00Z'; return yes(); } });
+  try {
+    await other.client.callTool({ name: 'submit_assignment_text', arguments: { course_id: '1', assignment_id: '1', body: 'My essay' } });
+    assert.equal(sent(calls, '/courses/1/assignments/1/submissions'), 0, 'a new due date is asked about too');
+  } finally {
+    await other.close();
+  }
+});
+
 test('a delete is refused if what it would delete changed after the preview', async () => {
   const cases = [
     ['delete_my_file', { file_id: '7' }, '/files/7', 'updated_at'], ['delete_conversation', { conversation_id: '7' }, '/conversations/7', 'last_message_at'],

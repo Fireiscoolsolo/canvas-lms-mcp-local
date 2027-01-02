@@ -183,10 +183,10 @@ export function createRegistry({ server, canvas, cfg, dates, elicitation = true,
    * falls back to the preview and one-time token). An app that can ask but failed, or got no answer, is never
    * 'unsupported': that would hand the decision to the AI.
    */
-  async function askToConfirm(name, preview, extra) {
+  async function askToConfirm(name, preview, extra, again) {
     if (!elicitation || !server.server.getClientCapabilities()?.elicitation) return 'unsupported';
     const params = {
-      message: confirmMessage(name, preview),
+      message: `${again ? 'Something changed while this question was open, so please look again.\n\n' : ''}${confirmMessage(name, preview)}`,
       requestedSchema: { type: 'object', properties: {} }, // nothing to fill in: the app's own Accept button is the yes
     };
     try {
@@ -233,21 +233,32 @@ export function createRegistry({ server, canvas, cfg, dates, elicitation = true,
   async function confirmThenRun(name, handler, showPreview, args, extra, io, track = {}) {
     const { confirm: _confirm, confirm_token: token, ...request } = args;
     if (token) canvas.cache.clear(); // the check below must see Canvas as it is now
-    const details = { ...(track.course ? { course: track.course } : {}), ...((typeof showPreview === 'function' ? await showPreview(request, io) : null) || request) };
-    const sent = JSON.stringify(request);
-    const shown = fenceProse(details, name.replace(/_/g, ' '), (v) => sent.includes(JSON.stringify(v))); // for the AI: what it wrote itself stays as it is
+    const look = async () => ({ ...(track.course ? { course: track.course } : {}), ...((typeof showPreview === 'function' ? await showPreview(request, io) : null) || request) });
+    const stateOf = (d) => digest(pick(d, TARGET_STATE)).toString('hex');
+    let details = await look();
     const run = async () => {
       checkStopped(extra?.signal); // a yes that arrives after the call was stopped must not send anything
       return finish(await handler({ ...request, confirm: true }, io));
     };
-    const answer = await askToConfirm(name, details, extra);
+    let answer = await askToConfirm(name, details, extra);
+    // The question can stay open for a while, so the yes only counts for what was shown.
+    while (answer === 'accept' && Object.keys(pick(details, TARGET_STATE)).length) {
+      checkStopped(extra?.signal);
+      const before = stateOf(details);
+      canvas.cache.clear();
+      details = await look();
+      if (stateOf(details) === before) break;
+      answer = await askToConfirm(name, details, extra, true);
+    }
     if (answer !== 'unsupported') track.confirmed_by = 'asked in the app';
     if (answer === 'accept') return run();
+    const sent = JSON.stringify(request);
+    const shown = fenceProse(details, name.replace(/_/g, ' '), (v) => sent.includes(JSON.stringify(v))); // for the AI: what it wrote itself stays as it is
     if (answer === 'unanswered') { track.outcome = 'cancelled'; return ok(shown, 'No answer came back from the question in the app, so nothing was sent to Canvas. Tell the user, and only try again if they ask for it.'); }
     if (answer === 'decline') { track.outcome = 'cancelled'; return ok(shown, 'Cancelled. Nothing was sent to Canvas.'); }
     track.confirmed_by = 'preview and one-time token';
     const key = `${name}:${digest(request).toString('hex')}`;
-    const state = digest(pick(details, TARGET_STATE)).toString('hex');
+    const state = stateOf(details);
     const outcome = args.confirm === true && token ? redeem(key, token, state) : 'preview';
     if (outcome === 'ok') return run();
     track.outcome = outcome === 'preview' ? 'preview' : 'refused';
