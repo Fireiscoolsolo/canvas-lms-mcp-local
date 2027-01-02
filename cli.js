@@ -3,15 +3,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline/promises';
-import { spawnSync } from 'node:child_process';
+import os from 'node:os';
+import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { APPS, PACKAGE, detect, hasCommand, serverEnv, writeEntry, readEntry, snippet, restartFor } from './lib/apps.js';
+import { APPS, NAME, PACKAGE, entryName, detect, hasCommand, serverEnv, writeEntry, putEntry, removeEntry, readEntry, readEntries, snippet, restartFor } from './lib/apps.js';
 import { normalizeBase } from './core/canvas-client.js';
-import { saveStoredToken, readStoredToken, storeName } from './core/token-store.js';
+import { accountName, saveStoredToken, readStoredToken, deleteStoredToken, storeName } from './core/token-store.js';
 import { matchToken, daysLeft } from './core/token-watch.js';
-import { ipFamilyFrom } from './core/config.js';
+import { ipFamilyFrom, resolveToken, STORE_NAMES } from './core/config.js';
+import { createStateStore, defaultStateDir } from './core/state.js';
 import { applyNetworkSettings, reportConnections } from './core/network.js';
-import { PROFILES, resolveProfile, profileIncludes, profileChoices, isUnset } from './core/profiles.js';
+import { PROFILES, resolveProfile, profileCounts, profileChoices, isUnset } from './core/profiles.js';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const VERSION = JSON.parse(fs.readFileSync(path.join(DIR, 'package.json'), 'utf8')).version;
@@ -20,7 +22,10 @@ const GUIDE = 'https://fireiscoolsolo.github.io/canvas-lms-mcp-local/';
 const HELP = `canvas-lms-mcp-local ${VERSION}: Canvas LMS tools for your AI app
 
   npx canvas-lms-mcp-local setup                Set it up in your AI apps (asks for your Canvas token)
+  npx canvas-lms-mcp-local token                Put a new Canvas token in every app that has Canvas (when the old one expires)
   npx canvas-lms-mcp-local doctor               Check your setup and say how to fix problems
+  npx canvas-lms-mcp-local doctor --report      The same without your name, school or token, safe to post in a question
+  npx canvas-lms-mcp-local remove               Take Canvas out of your apps again
   npx canvas-lms-mcp-local print-config [app]   Print a snippet to paste into an app's settings
   npx canvas-lms-mcp-local --version
   npx canvas-lms-mcp-local                      Run the server (AI apps start it this way)
@@ -31,10 +36,16 @@ setup options, to answer the questions up front:
   --apps <list>               comma-separated, e.g. claude,chatgpt,cursor
   --store keychain|config     keep the token in ${storeName()} (keychain) or in each app's settings (config)
   --profile <name or number>  which tools to turn on: ${profileChoices()} (default: full)
+  --file <path>               add it to another app's settings file (one that uses "mcpServers")
+  --name <short name>         a second school or account next to the first, e.g. college (also for token, remove and print-config)
   --yes                       replace existing Canvas entries without asking
 
 Apps: ${Object.keys(APPS).join(', ')}
 Guide: ${GUIDE}`;
+
+const FLAGS = ['yes', 'tokenStdin', 'help', 'version', 'report', 'quick'];
+const OPTIONS = new Set([...FLAGS, 'url', 'apps', 'store', 'profile', 'file', 'name', '_']);
+const camel = (k) => k.replace(/-([a-z])/g, (_m, c) => c.toUpperCase());
 
 /** --name value / --flag parsing. Positional words come back in `_`. */
 export function parseArgs(argv) {
@@ -42,10 +53,10 @@ export function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (!a.startsWith('--')) { out._.push(a); continue; }
-    const [k, inline] = a.slice(2).split('=');
-    const key = k.replace(/-([a-z])/g, (_m, c) => c.toUpperCase());
+    const [, k, inline] = /^--([^=]*)(?:=(.*))?$/s.exec(a);
+    const key = camel(k);
     if (inline !== undefined) out[key] = inline;
-    else if (argv[i + 1] && !argv[i + 1].startsWith('--') && !['yes', 'tokenStdin', 'help', 'version'].includes(key)) out[key] = argv[++i];
+    else if (argv[i + 1] && !argv[i + 1].startsWith('--') && !FLAGS.includes(key)) out[key] = argv[++i];
     else out[key] = true;
   }
   return out;
@@ -71,18 +82,20 @@ export async function checkToken(base, token, fetchImpl = fetch) {
   }
 }
 
-function prompter() {
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: Boolean(process.stdin.isTTY) });
+/** Questions in the terminal. Tests pass a made-up one. */
+export function prompter({ input = process.stdin, output = process.stdout } = {}) {
   let muted = false;
-  const write = rl._writeToOutput?.bind(rl);
-  if (write) rl._writeToOutput = (s) => { if (!muted) write(s); };
+  // readline itself shows what is typed, so it writes through this. No history, or the up arrow would bring the token back.
+  const screen = new Writable({ write(chunk, _encoding, done) { if (!muted) output.write(chunk); done(); } });
+  Object.defineProperty(screen, 'columns', { get: () => output.columns });
+  const rl = readline.createInterface({ input, output: screen, terminal: Boolean(input.isTTY), historySize: 0 });
   return {
     ask: (q) => rl.question(q),
     async secret(q) {
       const p = rl.question(q);
-      muted = Boolean(process.stdin.isTTY);
+      muted = Boolean(input.isTTY);
       const answer = await p;
-      if (muted) process.stdout.write('\n');
+      if (muted) output.write('\n');
       muted = false;
       return answer.trim();
     },
@@ -101,20 +114,60 @@ function pickProfile(value) {
 
 let counted = null;
 /** How many tools each profile turns on, counted from the real server. Keeps CANVAS_IP_FAMILY as it was. */
-async function profileCounts() {
+async function countTools() {
   if (counted) return counted;
   const { createCanvasServer } = await import('./core/index.js');
-  const built = createCanvasServer({ env: { CANVAS_IP_FAMILY: process.env.CANVAS_IP_FAMILY || '' }, version: VERSION });
-  const all = [...built.registry, ...built.leftOut];
-  counted = Object.fromEntries(PROFILES.map((p) => [p.id, all.filter((t) => profileIncludes(p, t)).length]));
+  counted = profileCounts(createCanvasServer({ env: { CANVAS_IP_FAMILY: process.env.CANVAS_IP_FAMILY || '' }, version: VERSION }).catalog());
   return counted;
 }
+/** Whether to use the password store: true, false, or undefined when nobody said. Any name the server reads will do. */
+function pickStore(value) {
+  if (value === undefined) return undefined;
+  if (STORE_NAMES.test(value)) return true;
+  if (value === 'config') return false;
+  throw new Error(`--store "${value === true ? '' : value}" isn't a place setup knows. Use keychain or config.`);
+}
+
+const plain = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+/** The apps in a comma-separated list, by short name or full name, however they are written. */
+function pickApps(value) {
+  const wanted = String(value).split(',').map((s) => s.trim()).filter(Boolean);
+  const found = wanted.map((w) => Object.keys(APPS).find((id) => plain(id) === plain(w) || plain(APPS[id].label) === plain(w)));
+  const unknown = wanted.filter((_w, i) => !found[i]);
+  if (unknown.length || value === true) throw new Error(`Unknown app: ${unknown.join(', ') || '(none given)'}. Choose from ${Object.keys(APPS).join(', ')}.`);
+  return [...new Set(found)];
+}
+
+const shortName = (name) => name.slice(NAME.length + 1) || NAME;
+/** An app's name in messages, with the entry's name when it isn't the first school. */
+const labelOf = (id, name) => `${APPS[id].label}${name === NAME ? '' : ` (${name})`}`;
+
+const accountOf = (entry) => accountName(entry.env?.CANVAS_ACCOUNT);
+
+/** Every Canvas entry of this server in the apps on this computer: { id, name, label, file, entry }. */
+function ourEntries(onProblem = () => {}) {
+  const out = [];
+  for (const [id, app] of Object.entries(APPS)) for (const file of app.files()) {
+    let entries = {};
+    try { entries = readEntries(id, file); } catch (e) { onProblem(`${app.label}: ${e.message}`); }
+    for (const [name, entry] of Object.entries(entries)) if (JSON.stringify(entry).includes(PACKAGE)) out.push({ id, name, label: labelOf(id, name), file, entry });
+  }
+  return out;
+}
+
 const storeUsable = () => process.platform === 'win32' || (process.platform === 'darwin' ? hasCommand('security') : hasCommand('secret-tool'));
 
 export async function setup(opts) {
   // Checked before anything else, so a profile nobody can read stops setup before it asks or writes anything.
   const fixed = opts.profile !== undefined ? pickProfile(opts.profile) : null;
-  const io = opts.tokenStdin && opts.url && opts.apps ? null : prompter();
+  const store = pickStore(opts.store);
+  const name = entryName(opts.name);
+  const named = opts.apps !== undefined ? pickApps(opts.apps) : null;
+  if (opts.file === true) throw new Error('--file needs the path of a settings file.');
+  // Standard input holds the token then, so nothing can be asked.
+  if (opts.tokenStdin && !opts.url) throw new Error('--token-stdin needs --url too.');
+  if (opts.tokenStdin && !named && !opts.file) throw new Error('--token-stdin needs --apps (or --file) too.');
+  const io = opts.tokenStdin ? null : prompter();
   try {
     console.log(`Canvas LMS setup (${PACKAGE} ${VERSION})\n`);
     const base = normalizeBase(opts.url || await io.ask('Your school\'s Canvas address (for example yourschool.instructure.com): '));
@@ -138,11 +191,8 @@ export async function setup(opts) {
     const ids = Object.keys(APPS);
     const found = ids.filter((id) => detect(id).installed);
     let chosen;
-    if (opts.apps) {
-      chosen = String(opts.apps).split(',').map((s) => s.trim()).filter(Boolean);
-      const unknown = chosen.filter((id) => !APPS[id]);
-      if (unknown.length) throw new Error(`Unknown app: ${unknown.join(', ')}. Choose from ${ids.join(', ')}.`);
-    } else {
+    if (named || opts.file) chosen = named || [];
+    else {
       console.log('\nWhich apps should get Canvas?');
       ids.forEach((id, i) => console.log(`  ${i + 1}. ${APPS[id].label}${found.includes(id) ? '' : ' (not found on this computer)'}`));
       const def = found.map((id) => ids.indexOf(id) + 1).join(',') || '1';
@@ -152,15 +202,17 @@ export async function setup(opts) {
     }
 
     // Which tools each app gets. Scripted runs keep every tool unless --profile says otherwise.
-    let profileFor = () => fixed?.id || 'full';
+    // Two full sets are more than most apps can use, so a second school starts with fewer tools.
+    let profileFor = () => fixed?.id || (name === NAME ? 'full' : 'core');
+    const suggested = (id) => (name === NAME ? APPS[id].suggest || 'full' : 'core');
     if (!fixed && io) {
-      const counts = await profileCounts();
+      const counts = await countTools();
       console.log('\nWhich tools should Canvas turn on? Fewer tools help some apps pick the right one. You can change this later.');
       for (const p of PROFILES) console.log(`  ${p.number}. ${p.id.padEnd(10)} ${String(counts[p.id]).padStart(3)} tools  ${p.summary}`);
-      console.log(`Suggested: ${chosen.map((id) => `${APPS[id].label}: ${APPS[id].suggest}`).join(', ')}`);
+      console.log(`Suggested: ${chosen.map((id) => `${APPS[id].label}: ${suggested(id)}`).join(', ')}`);
       for (let tries = 0; ; tries++) {
         const answer = (await io.ask('Press Enter for the suggestions, or type one name or number for every app: ')).trim();
-        if (!answer) { profileFor = (id) => APPS[id].suggest || 'full'; break; }
+        if (!answer) { profileFor = suggested; break; }
         const p = resolveProfile(answer);
         if (p) { profileFor = () => p.id; break; }
         console.log(`"${answer}" isn't a tool profile. Use one name or number: ${profileChoices()}.`);
@@ -168,102 +220,207 @@ export async function setup(opts) {
       }
     }
 
-    let useStore = opts.store === 'keychain';
-    if (!opts.store && io && storeUsable()) {
+    let useStore = Boolean(store);
+    if (store === undefined && io && storeUsable()) {
       useStore = !/^n/i.test((await io.ask(`\nKeep the token in ${storeName()} instead of in each app's settings file? It's safer. [Y/n]: `)).trim());
     }
     if (useStore) {
-      saveStoredToken(token);
-      if (readStoredToken() !== token) throw new Error(`The token didn't save in ${storeName()}. Run setup again and answer "n" to keep it in the app settings instead.`);
+      saveStoredToken(token, { account: name });
+      if (readStoredToken({ account: name }) !== token) throw new Error(`The token didn't save in ${storeName()}. Run setup again and answer "n" to keep it in the app settings instead.`);
       console.log(`✔ Token saved in ${storeName()}.`);
     }
-    const envFor = (id) => serverEnv({ baseUrl: base, token, useStore, profile: profileFor(id) });
+    const envFor = (id) => serverEnv({ baseUrl: base, token, useStore, profile: profileFor(id), name });
 
     console.log('');
     const done = [];
-    for (const id of chosen) {
-      const app = APPS[id];
+    // Another app's file gets the plain block most apps use, the one Cursor has.
+    const targets = [...chosen.map((id) => ({ id, label: labelOf(id, name), files: detect(id).files })), ...(opts.file ? [{ id: 'cursor', label: path.resolve(opts.file), files: [path.resolve(opts.file)] }] : [])];
+    for (const { id, label, files } of targets) {
       try {
-        const file = detect(id).files[0];
-        let existing = null;
-        try { existing = app.kind === 'cli' ? null : readEntry(id, file); } catch { /* writeEntry reports a broken file */ }
-        if (existing && !opts.yes && io && /^n/i.test((await io.ask(`${app.label} already has a Canvas entry. Replace it? [Y/n]: `)).trim())) {
-          console.log(`- ${app.label}: left as it was.`);
+        const existing = files.some((f) => { try { return readEntry(id, f, name); } catch { return false; /* writeEntry reports a broken file */ } });
+        if (existing && !opts.yes && io && /^n/i.test((await io.ask(`${label} already has a Canvas entry. Replace it? [Y/n]: `)).trim())) {
+          console.log(`- ${label}: left as it was.`);
           continue;
         }
-        const r = writeEntry(id, envFor(id));
-        console.log(`✔ ${app.label}: Canvas added with the ${profileFor(id)} tools${r.backup ? ` (old settings backed up to ${r.backup})` : ''}.`);
-        done.push(id);
+        const backups = files.map((file) => writeEntry(id, envFor(id), { file, name }).backup).filter(Boolean);
+        console.log(`✔ ${label}: Canvas added with the ${profileFor(id)} tools${backups.length ? ` (old settings backed up to ${backups.join(' and ')})` : ''}.`);
+        done.push({ id, label });
       } catch (e) {
-        console.log(`✖ ${app.label}: ${e.message}`);
+        console.log(`✖ ${label}: ${e.message}`);
       }
     }
     if (!done.length) return 1;
     console.log('\nNext:');
-    for (const id of done) console.log(`  - ${APPS[id].label}: ${restartFor(id)}`);
+    for (const { id, label } of done) console.log(`  - ${label}: ${label === labelOf(id, name) ? restartFor(id) : 'Restart the app that uses it.'}`);
     console.log('  Then ask your AI: "What\'s due this week?"');
-    if (done.includes('chatgpt')) console.log('  In the ChatGPT app, Canvas works in Codex chats.');
+    if (done.some((d) => d.id === 'chatgpt')) console.log('  In the ChatGPT app, Canvas works in Codex chats.');
     return 0;
   } finally {
     io?.close();
   }
 }
 
-export async function doctor({ fetchImpl = fetch } = {}) {
+const PLACEHOLDER = 'paste-your-canvas-token-here';
+
+/** Replace the token everywhere Canvas is set up, and nothing else. */
+export async function replaceToken(opts) {
+  const found = ourEntries((m) => console.log(`! ${m}`));
+  const names = [...new Set(found.map((e) => e.name))];
+  if (opts.name === undefined && names.length > 1) throw new Error(`You have more than one school. Say which one the new token is for:\n${names.map((n) => `  npx ${PACKAGE} token --name ${shortName(n)}`).join('\n')}`);
+  const all = opts.name === undefined ? found : found.filter((e) => e.name === entryName(opts.name));
+  if (!all.length) { console.log(`${opts.name === undefined ? 'Canvas' : entryName(opts.name)} isn't set up in any app yet. Run: npx ${PACKAGE} setup`); return 1; }
+  const io = opts.tokenStdin ? null : prompter();
+  try {
+    const schools = [...new Set(all.map((e) => normalizeBase(e.entry.env?.CANVAS_BASE_URL)).filter(Boolean))];
+    if (io) console.log(`Make a new Canvas token: open ${schools[0]}/profile/settings, scroll to Approved Integrations, click + New Access Token, then copy it.`);
+    const token = io ? await io.secret('Paste the new token (it stays hidden): ') : await readStdin();
+    const works = new Set();
+    for (const base of schools) {
+      const me = await checkToken(base, token);
+      if (me.ok) { works.add(base); console.log(`✔ Signed in to ${base} as ${me.name}.${me.expires ? ` This token expires ${new Date(me.expires).toDateString()}.` : ''}`); } else console.log(`✖ ${base}: ${me.message}`);
+    }
+    let failed = 0;
+    let stored = false;
+    for (const { id, name, label, file, entry } of all) {
+      if (!works.has(normalizeBase(entry.env?.CANVAS_BASE_URL))) { failed++; console.log(`- ${label}: left as it was.`); continue; }
+      try {
+        if (entry.env.CANVAS_API_TOKEN) putEntry(id, { ...entry, env: { ...entry.env, CANVAS_API_TOKEN: token } }, { file, name });
+        else if (entry.env.CANVAS_API_TOKEN_FILE) fs.writeFileSync(entry.env.CANVAS_API_TOKEN_FILE, `${token}\n`, { mode: 0o600 });
+        else if (!stored) { saveStoredToken(token, { account: accountOf(entry) }); stored = true; }
+        console.log(`✔ ${label}: new token saved. ${restartFor(id)}`);
+      } catch (e) { failed++; console.log(`✖ ${label}: ${e.message}`); }
+    }
+    return failed ? 1 : 0;
+  } finally { io?.close(); }
+}
+
+/** Take Canvas out of every app, the token out of the backups, and the token out of the password store. */
+export async function remove(opts) {
+  const wanted = opts.name === undefined ? null : entryName(opts.name);
+  const every = ourEntries((m) => console.log(`! ${m}`));
+  const all = every.filter((e) => !wanted || e.name === wanted);
+  if (!all.length) { console.log(`${wanted || 'Canvas'} isn't set up in any app on this computer.`); return 0; }
+  console.log(`Canvas is set up in:\n${all.map((e) => `  - ${e.label} (${e.file})`).join('\n')}\n`);
+  if (!opts.yes) {
+    const io = prompter();
+    const yes = /^y/i.test((await io.ask('Take it out of all of them? Your other settings stay. [y/N]: ')).trim());
+    io.close();
+    if (!yes) { console.log('Nothing was changed.'); return 1; }
+  }
+  let failed = 0;
+  for (const { id, name, label, file } of all) {
+    try { removeEntry(id, { file, name }); console.log(`✔ ${label}: Canvas removed.`); } catch (e) { failed++; console.log(`✖ ${label}: ${e.message}`); }
+  }
+  const stored = (list) => new Set(list.filter((e) => STORE_NAMES.test(e.entry.env?.CANVAS_TOKEN_STORE)).map((e) => accountOf(e.entry)));
+  const inUse = stored(every.filter((e) => !all.includes(e)));
+  for (const account of stored(all)) if (!failed && !inUse.has(account)) console.log(deleteStoredToken({ account }) ? `✔ Token removed from ${storeName()}.` : `- No token was in ${storeName()}.`);
+  for (const f of new Set(all.map((e) => e.entry.env?.CANVAS_API_TOKEN_FILE).filter(Boolean))) console.log(`- Your token is still in ${f}. Delete that file yourself.`);
+  console.log(`\nLast step: delete the token in Canvas too, at ${[...new Set(all.map((e) => `${normalizeBase(e.entry.env?.CANVAS_BASE_URL)}/profile/settings`))].join(' and ')} (Approved Integrations).\nThe list of changes this server made in Canvas is still in ${defaultStateDir()}, and files you downloaded are where they were.`);
+  return failed ? 1 : 0;
+}
+
+/** What to say about this Node version, or null when everything works with it. */
+export function nodeAdvice(version) {
+  const major = Number(version.split('.')[0]);
+  if (major < 18) return `Node.js ${version} is too old`;
+  return major < 22 ? `Node.js ${version} still works, but it gets no security fixes any more and can't read PDFs here. Install 22 or newer` : null;
+}
+
+const newer = (a, b) => { const [x, y] = [a, b].map((v) => v.split('.').map(Number)); const i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
+
+/** Start the server with an app's own command and ask its version. Throws a short reason when it doesn't answer. */
+async function startOnce(entry) {
+  const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
+  const { StdioClientTransport, getDefaultEnvironment } = await import('@modelcontextprotocol/sdk/client/stdio.js');
+  const client = new Client({ name: 'canvas-doctor', version: VERSION });
+  try {
+    await client.connect(new StdioClientTransport({ command: entry.command, args: entry.args || [], env: { ...getDefaultEnvironment(), ...entry.env }, stderr: 'ignore' }), { timeout: 90000 });
+    return client.getServerVersion()?.version;
+  } finally { await client.close().catch(() => {}); }
+}
+
+/**
+ * quick skips starting the server and looking for a newer version. report hides the name, the school, the home folder
+ * and anything else that says who this is, so the text can be posted in public.
+ */
+export async function doctor({ fetchImpl = fetch, quick = false, report = false, checkUpdates = !quick } = {}) {
   let problems = 0;
-  const good = (m) => console.log(`  ✔ ${m}`);
-  const bad = (m, fix) => { problems++; console.log(`  ✖ ${m}${fix ? `\n      Fix: ${fix}` : ''}`); };
-  const note = (m) => console.log(`  - ${m}`);
-  const warn = (m) => console.log(`  ! ${m}`);
-  console.log(`Canvas MCP doctor (${PACKAGE} ${VERSION})\n\nThis computer:`);
-  const major = Number(process.versions.node.split('.')[0]);
-  if (major >= 18) good(`Node.js ${process.versions.node}`); else bad(`Node.js ${process.versions.node} is too old`, 'Install Node.js 20 or newer from https://nodejs.org');
+  const secrets = new Map([[os.homedir(), '~'], [path.basename(os.homedir()), '[user]']]);
+  const hide = (value, as) => { if (String(value || '').length > 2) secrets.set(String(value), as); };
+  const say = (m) => console.log(report ? [...secrets].sort((a, b) => b[0].length - a[0].length).reduce((t, [value, as]) => t.split(value).join(as), m) : m);
+  const good = (m) => say(`  ✔ ${m}`);
+  const bad = (m, fix) => { problems++; say(`  ✖ ${m}${fix ? `\n      Fix: ${fix}` : ''}`); };
+  const note = (m) => say(`  - ${m}`);
+  const warn = (m) => say(`  ! ${m}`);
+  say(`Canvas MCP doctor (${PACKAGE} ${VERSION})\n\nThis computer:`);
+  if (report) note(`${os.type()} ${os.release()} ${os.arch()}`);
+  const advice = nodeAdvice(process.versions.node);
+  if (!advice) good(`Node.js ${process.versions.node}`);
+  else if (/too old/.test(advice)) bad(advice, 'Install the newest LTS version from https://nodejs.org');
+  else warn(`${advice}. Get it from https://nodejs.org`);
+  if (checkUpdates) {
+    const latest = await fetchImpl(`https://registry.npmjs.org/${PACKAGE}/latest`, { signal: AbortSignal.timeout(5000) }).then((r) => r.json()).then((j) => j.version, () => null);
+    if (/^\d+\.\d+\.\d+$/.test(latest) && newer(latest, VERSION)) note(`Version ${latest} is out. Apps that start Canvas through npx get it when you restart them; for the Claude extension or a copy of the source, download it again.`);
+  }
   if (hasCommand('npx')) good('npx is available'); else bad('npx was not found', 'Install Node.js from https://nodejs.org (it includes npx), then restart your apps.');
 
-  console.log('\nAI apps:');
+  say('\nAI apps:');
   const sources = [];
+  const commands = new Map();
   for (const [id, app] of Object.entries(APPS)) {
     const d = detect(id);
     if (!d.installed) { note(`${app.label}: not installed`); continue; }
-    if (app.kind === 'cli') {
-      const r = spawnSync('claude', ['mcp', 'get', 'canvas'], { encoding: 'utf8', shell: process.platform === 'win32', windowsHide: true });
-      if (r.status === 0) good(`${app.label}: Canvas is set up`); else note(`${app.label}: installed, Canvas not set up (npx ${PACKAGE} setup --apps claude-code)`);
-      continue;
-    }
-    let entry = null;
-    let where = null;
-    for (const f of d.files) {
-      try { entry = readEntry(id, f); } catch (e) { bad(`${app.label}: ${e.message}`); }
-      if (entry) { where = f; break; }
-    }
-    if (!entry) { note(`${app.label}: installed, Canvas not set up (npx ${PACKAGE} setup)`); continue; }
-    const ours = JSON.stringify(entry).includes(PACKAGE);
-    good(`${app.label}: Canvas is set up${ours ? '' : ' (with a different Canvas server)'} in ${where}`);
-    if (ours) {
-      sources.push({ label: app.label, env: entry.env || {} });
-      const set = entry.env?.CANVAS_PROFILE;
-      const profile = resolveProfile(set);
-      const count = (await profileCounts())[profile?.id];
-      if (!profile) bad(`${app.label}: CANVAS_PROFILE is "${set}", which this version can't read, so its Canvas tools stop`, `Use one name or number: ${profileChoices()}, or run: npx ${PACKAGE} setup --apps ${id}`);
-      else note(`${app.label}: tools: ${profile.title} (${count} tools)`);
-      if (profile && app.limit && count > app.limit) {
-        problems++;
-        warn(`${app.label} can only use ${app.limit} tools, so ${count} is too many. Pick a smaller profile: npx ${PACKAGE} setup --apps ${id} --profile ${app.suggest}`);
+    const names = [...new Set([NAME, ...d.files.flatMap((f) => { try { return Object.keys(readEntries(id, f)); } catch { return []; /* said below */ } })])];
+    for (const name of names) {
+      const label = labelOf(id, name);
+      const flag = name === NAME ? '' : ` --name ${shortName(name)}`;
+      let entry = null;
+      let where = null;
+      const without = [];
+      for (const f of d.files) {
+        let here = null;
+        try { here = readEntry(id, f, name); } catch (e) { bad(`${label}: ${e.message}`); }
+        if (!here) without.push(f);
+        else if (!entry) { entry = here; where = f; }
+      }
+      if (!entry) { if (names.length === 1) note(`${label}: installed, Canvas not set up (npx ${PACKAGE} setup --apps ${id})`); continue; }
+      if (flag) hide(shortName(name), '[name]');
+      if (without.length) bad(`${label}: there is a second copy of this app without Canvas (${without.join(', ')})`, `Run: npx ${PACKAGE} setup --apps ${id}${flag}`);
+      hide(/\/\/([^/:]+)/.exec(normalizeBase(entry.env?.CANVAS_BASE_URL))?.[1], '[school]');
+      const ours = JSON.stringify(entry).includes(PACKAGE);
+      good(`${label}: Canvas is set up${ours ? '' : ' (with a different Canvas server)'} in ${where}`);
+      if (ours) {
+        sources.push({ label, env: entry.env || {} });
+        const line = JSON.stringify([entry.command, entry.args]);
+        if (entry.command) commands.set(line, { entry, label: commands.has(line) ? `${commands.get(line).label}, ${label}` : label });
+        const set = entry.env?.CANVAS_PROFILE;
+        const profile = resolveProfile(set);
+        const count = (await countTools())[profile?.id];
+        if (!profile) bad(`${label}: CANVAS_PROFILE is "${set}", which this version can't read, so its Canvas tools stop`, `Use one name or number: ${profileChoices()}, or run: npx ${PACKAGE} setup --apps ${id}${flag}`);
+        else note(`${label}: tools: ${profile.title} (${count} tools)`);
+        if (profile && app.limit && count > app.limit) {
+          problems++;
+          warn(`${label} can only use ${app.limit} tools, so ${count} is too many. Pick a smaller profile: npx ${PACKAGE} setup --apps ${id} --profile ${app.suggest}${flag}`);
+        }
       }
     }
   }
   if (process.env.CANVAS_API_TOKEN || process.env.CANVAS_BASE_URL) sources.push({ label: 'environment variables', env: process.env });
 
-  console.log('\nCanvas:');
+  if (!quick && commands.size) {
+    say('\nStarting the server the way each app does (this can take a minute):');
+    for (const { entry, label } of commands.values()) {
+      try { good(`${label}: the server starts (version ${await startOnce(entry)})`); } catch (e) { bad(`${label}: the server didn't start (${e.message.split('\n')[0]})`, `Run: npx ${PACKAGE} setup`); }
+    }
+  }
+
+  say('\nCanvas:');
   if (!sources.length) bad('No Canvas settings found in any app', `Run: npx ${PACKAGE} setup`);
   const seen = new Set();
   for (const s of sources) {
     const base = normalizeBase(s.env.CANVAS_BASE_URL);
-    let token = s.env.CANVAS_API_TOKEN || '';
-    if (!token && /keychain/i.test(String(s.env.CANVAS_TOKEN_STORE || ''))) {
-      try { token = readStoredToken(); } catch (e) { bad(`${s.label}: ${e.message}`); continue; }
-      if (!token) { bad(`${s.label}: the token isn't in ${storeName()}`, `Run: npx ${PACKAGE} setup`); continue; }
-    }
+    const { token, tokenError } = resolveToken(s.env);
+    if (tokenError) { bad(`${s.label}: ${tokenError}`, `Run: npx ${PACKAGE} token`); continue; }
     if (!base) { bad(`${s.label}: no school address (CANVAS_BASE_URL)`, `Run: npx ${PACKAGE} setup`); continue; }
     if (!token) { bad(`${s.label}: no Canvas token`, `Run: npx ${PACKAGE} setup`); continue; }
     const key = `${base}|${token}`;
@@ -271,17 +428,24 @@ export async function doctor({ fetchImpl = fetch } = {}) {
     seen.add(key);
     const r = await checkToken(base, token, fetchImpl);
     if (!r.ok) { bad(`${s.label}: ${r.message}`, r.fix); continue; }
+    hide(r.name, '[name]');
     good(`${s.label}: signed in as ${r.name} at ${base}`);
     const d = daysLeft(r.expires);
-    if (d !== null && d <= 7) { problems++; warn(`The token expires in ${Math.max(0, Math.ceil(d))} day(s). Make a new one at ${base}/profile/settings, then run setup again.`); }
+    if (d !== null && d <= 7) { problems++; warn(`The token expires in ${Math.max(0, Math.ceil(d))} day(s). Make a new one at ${base}/profile/settings, then run: npx ${PACKAGE} token`); }
     else if (d !== null) note(`The token expires ${new Date(r.expires).toDateString()} (${Math.ceil(d)} days).`);
   }
 
   const schools = [...new Set(sources.map((s) => normalizeBase(s.env.CANVAS_BASE_URL)))].filter((b) => b.startsWith('https:'));
-  if (schools.length) console.log('\nNetwork:');
+  if (schools.length) say('\nNetwork:');
   for (const school of schools) await reportConnections(school, { good, bad });
 
-  console.log(problems ? `\n${problems} problem${problems === 1 ? '' : 's'} found.` : '\nEverything looks good.');
+  const failures = createStateStore(defaultStateDir()).get('failures');
+  if (Array.isArray(failures) && failures.length) {
+    say('\nLast things that failed (times are UTC):');
+    for (const f of failures.slice(-5)) note(`${String(f.at).slice(0, 16).replace('T', ' ')} ${f.tool}: ${f.status ? `Canvas answered ${f.status}` : f.code || 'error'}`);
+  }
+
+  say(problems ? `\n${problems} problem${problems === 1 ? '' : 's'} found.` : '\nEverything looks good.');
   return problems ? 1 : 0;
 }
 
@@ -289,11 +453,13 @@ export function printConfig(opts) {
   const id = opts._[1] || 'claude';
   if (!APPS[id]) { console.error(`Unknown app: ${id}. Choose from ${Object.keys(APPS).join(', ')}.`); return 1; }
   const profile = opts.profile !== undefined ? pickProfile(opts.profile).id : 'full';
-  const env = serverEnv({ baseUrl: opts.url ? normalizeBase(opts.url) : 'https://yourschool.instructure.com', token: 'paste-your-canvas-token-here', useStore: opts.store === 'keychain', profile });
+  const useStore = Boolean(pickStore(opts.store));
+  const name = entryName(opts.name);
+  const env = serverEnv({ name, baseUrl: opts.url ? normalizeBase(opts.url) : 'https://yourschool.instructure.com', token: PLACEHOLDER, useStore, profile });
   const app = APPS[id];
-  const where = app.kind === 'cli' ? 'Run this in a terminal:' : `Add this to ${detect(id).files[0]}${app.kind === 'json' ? ' (merge it with what is already there)' : ''}:`;
-  console.log(`${app.label}. ${where}\n\n${snippet(id, env)}\n`);
-  if (opts.store !== 'keychain') console.log(`Replace the placeholder values, or run "npx ${PACKAGE} setup" to fill them in for you.`);
+  const where = `Add this to ${detect(id).files[0]}${app.toml ? '' : ' (merge it with what is already there)'}:`;
+  console.log(`${app.label}. ${where}\n\n${snippet(id, env, undefined, name)}\n`);
+  if (!useStore) console.log(`Replace the placeholder values, or run "npx ${PACKAGE} setup" to fill them in for you.`);
   return 0;
 }
 
@@ -304,8 +470,12 @@ export async function runCli(argv) {
   if (opts.help || cmd === 'help' || argv.includes('-h') || !cmd) { console.log(HELP); return 0; }
   applyNetworkSettings({ ipFamily: ipFamilyFrom() });
   try {
+    const unknown = Object.keys(opts).find((k) => !OPTIONS.has(k));
+    if (unknown) throw new Error(`${argv.find((a) => a.startsWith('--') && camel(a.slice(2).split('=')[0]) === unknown).split('=')[0]} isn't an option. Run "npx ${PACKAGE} --help" to see them all.`);
     if (cmd === 'setup') return await setup(opts);
-    if (cmd === 'doctor') return await doctor();
+    if (cmd === 'token') return await replaceToken(opts);
+    if (cmd === 'remove') return await remove(opts);
+    if (cmd === 'doctor') return await doctor(opts);
     if (cmd === 'print-config') return printConfig(opts);
   } catch (e) {
     console.error(`\n${e.message}`);

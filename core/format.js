@@ -9,6 +9,9 @@ export function pick(obj, fields) {
   return out;
 }
 
+/** A number from a value Canvas sent as a number or as text, or undefined when there is none. */
+export const num = (v) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? undefined : Number(v));
+
 export function omitEmpty(o) {
   if (Array.isArray(o)) return o.map(omitEmpty);
   if (!o || typeof o !== 'object') return o;
@@ -25,7 +28,7 @@ export function omitEmpty(o) {
  * that declare an output schema, and `links` are extra content items such as resource links to saved files.
  */
 export function ok(data, note, { structured, links } = {}) {
-  const body = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+  const body = typeof data === 'string' ? data : JSON.stringify(data);
   const result = { content: [{ type: 'text', text: note ? `${note}\n\n${body}` : body }] };
   if (structured !== undefined) result.structuredContent = structured;
   if (links?.length) result.content.push(...links.filter(Boolean));
@@ -45,17 +48,30 @@ export const daysFromNow = (n, now = Date.now()) => new Date(now + n * 86400000)
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** "in 3 hours", "in 2 days", "5 days ago", "in 20 minutes". */
+/** "in 3 hours", "in 2 days", "5 days ago", "in 20 minutes". Rounded down, so nobody is promised more time than there is. */
 export function relativeTime(ts, now = Date.now()) {
   if (!ts) return null;
   const diff = new Date(ts).getTime() - now;
   if (Number.isNaN(diff)) return null;
-  const abs = Math.abs(diff);
-  const mins = Math.round(abs / 60000);
-  const hours = Math.round(abs / 3600000);
-  const days = Math.round(abs / 86400000);
+  const abs = Math.abs(diff) + 30000; // half a minute of slack, so "in 2 hours" survives the time a request takes
+  const mins = Math.floor(abs / 60000);
+  const hours = Math.floor(abs / 3600000);
+  const days = Math.floor(abs / 86400000);
   const span = mins < 60 ? plural(Math.max(1, mins), 'minute') : hours < 48 ? plural(hours, 'hour') : plural(days, 'day');
   return diff >= 0 ? `in ${span}` : `${span} ago`;
+}
+
+/** A calendar day some days later: addDays('2026-10-31', 1) is '2026-11-01', whatever the clocks do that night. */
+export const addDays = (day, n) => { const [y, m, d] = day.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
+
+/** The moment a clock in `tz` shows `minutes` after midnight on a calendar day, in milliseconds. */
+export function zonedTime(tz, day, minutes = 0) {
+  const [y, m, d] = day.split('-').map(Number);
+  const wanted = Date.UTC(y, m - 1, d, 0, minutes);
+  const shown = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' });
+  const offset = (t) => { const p = Object.fromEntries(shown.formatToParts(t).map((x) => [x.type, Number(x.value)])); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - t; };
+  const guess = wanted - offset(wanted);
+  return wanted - offset(guess); // asked twice, because the offset itself changes on a clock-change day
 }
 
 /** Date formatters bound to one time zone. */
@@ -71,7 +87,7 @@ export function makeDates(tz) {
   /** "Fri, Nov 7, 11:59 PM (in 2 days)" */
   const friendly = (ts, now = Date.now()) => {
     if (!ts) return null;
-    const sameYear = new Date(ts).getFullYear() === new Date(now).getFullYear();
+    const sameYear = dayKey(ts).slice(0, 4) === dayKey(now).slice(0, 4);
     const base = fmt(ts, { weekday: 'short', month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }), hour: 'numeric', minute: '2-digit' });
     const rel = relativeTime(ts, now);
     return rel ? `${base} (${rel})` : base;
@@ -80,9 +96,15 @@ export function makeDates(tz) {
   const dayKey = (ts) => {
     try { return new Date(ts).toLocaleDateString('en-CA', { timeZone: tz }); } catch { return new Date(ts).toISOString().slice(0, 10); }
   };
-  /** "Fri, Nov 7" */
-  const dayLabel = (ts) => fmt(ts, { weekday: 'short', month: 'short', day: 'numeric' });
-  return { localize, friendly, relativeDue: relativeTime, dayKey, dayLabel };
+  /**
+   * Whole calendar days in the user's zone as exact times. For /planner/items Canvas reads a bare end date as the START
+   * of that day, which would leave out everything due that day. A full date and time is passed on as given.
+   */
+  const dayRange = (from, to) => {
+    const at = (v, minutes) => (/^\d{4}-\d\d-\d\d$/.test(v) ? iso(zonedTime(tz, minutes ? addDays(v, 1) : v) - (minutes ? 1000 : 0)) : v);
+    return { start_date: at(from, 0), end_date: at(to, 1) };
+  };
+  return { localize, friendly, relativeDue: relativeTime, dayKey, dayRange };
 }
 
 // Date fields that get a readable "_local" companion in list and detail results.
@@ -126,10 +148,6 @@ export function pageOf(items, { page = 1, size = DEFAULT_PAGE_SIZE }) {
 }
 
 /**
- * Last-resort cap on the text of a result. Lists are paged before this point, so it only trims very large single
- * items, such as a long page body. The cut is marked so the model knows to narrow the request.
- */
-/**
  * Structured results have a schema, so they can't be cut off mid-way like text. When one is too long, its longest list
  * keeps as many items as fit. Returns { value, cut }, where cut says what was kept, or null when nothing was.
  */
@@ -158,6 +176,10 @@ export function trimToFit(value, max) {
   return { value: copy, cut: `${lo} of ${total} items` };
 }
 
+/**
+ * Last-resort cap on the text of a result. Lists are paged before this point, so it only trims very large single
+ * items, such as a long page body. The cut is marked so the model knows to narrow the request.
+ */
 export function capText(text, max) {
   if (!max || text.length <= max) return text;
   return `${text.slice(0, max)}\n\n[Cut off here: the full answer was ${text.length.toLocaleString('en-US')} characters. Ask for fewer items, a page, or a narrower date range.]`;

@@ -1,0 +1,162 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import JSZip from 'jszip';
+import { extractFileText, kindOf, officeXmlText } from '../../core/file-text.js';
+import { html2text } from '../../core/text.js';
+import { BASE, connect, json, pdfOf } from './fake-canvas.js';
+
+/** The smallest valid PDF with one line of text. */
+function tinyPdf(line) {
+  const content = `BT /F1 18 Tf 20 100 Td (${line}) Tj ET`;
+  return pdfOf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 144] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ]);
+}
+
+test('kindOf picks a reader from the name or content type', () => {
+  assert.equal(kindOf('Lecture 5.PDF'), 'pdf');
+  assert.equal(kindOf('notes', 'application/pdf'), 'pdf');
+  assert.equal(kindOf('essay.docx'), 'docx');
+  assert.equal(kindOf('slides.pptx'), 'pptx');
+  assert.equal(kindOf('page.html'), 'html');
+  assert.equal(kindOf('data.csv'), 'text');
+  assert.equal(kindOf('code.py'), 'text');
+  assert.equal(kindOf('old.doc'), null);
+  assert.equal(kindOf('video.mp4', 'video/mp4'), null);
+});
+
+test('officeXmlText joins runs per paragraph and decodes entities', () => {
+  const xml = '<w:p><w:r><w:t>Hello </w:t></w:r><w:r><w:t xml:space="preserve">world &amp; more</w:t></w:r></w:p><w:p></w:p><w:p><w:t>Line 2</w:t></w:p>';
+  assert.equal(officeXmlText(xml, 'w:t', 'w:p'), 'Hello world & more\nLine 2');
+});
+
+test('extractFileText reads Word documents', async () => {
+  const zip = new JSZip();
+  zip.file('word/document.xml', '<w:document><w:body><w:p><w:r><w:t>Chapter 3: Photosynthesis</w:t></w:r></w:p><w:p><w:r><w:t>Plants make sugar.</w:t></w:r></w:p></w:body></w:document>');
+  const r = await extractFileText(await zip.generateAsync({ type: 'nodebuffer' }), { name: 'ch3.docx' });
+  assert.deepEqual(r, { kind: 'docx', text: 'Chapter 3: Photosynthesis\nPlants make sugar.' });
+});
+
+test('extractFileText reads PowerPoint slides in order, with speaker notes', async () => {
+  const zip = new JSZip();
+  const slide = (t) => `<p:sld><a:p><a:r><a:t>${t}</a:t></a:r></a:p></p:sld>`;
+  zip.file('ppt/slides/slide1.xml', slide('Intro'));
+  zip.file('ppt/slides/slide2.xml', slide('Cell structure'));
+  zip.file('ppt/slides/slide10.xml', slide('Summary'));
+  zip.file('ppt/slides/_rels/slide2.xml.rels', '<Relationships><Relationship Target="../notesSlides/notesSlide7.xml"/></Relationships>');
+  zip.file('ppt/notesSlides/notesSlide7.xml', '<p:notes><a:p><a:r><a:t>Mention the mitochondria</a:t></a:r></a:p><a:p><a:r><a:t>2</a:t></a:r></a:p></p:notes>');
+  const r = await extractFileText(await zip.generateAsync({ type: 'nodebuffer' }), { name: 'week5.pptx' });
+  assert.equal(r.kind, 'pptx');
+  assert.equal(r.text, '--- Slide 1 ---\nIntro\n\n--- Slide 2 ---\nCell structure\nSpeaker notes: Mention the mitochondria\n\n--- Slide 3 ---\nSummary');
+});
+
+test('extractFileText reads PDFs page by page', async () => {
+  const r = await extractFileText(tinyPdf('Hello Canvas'), { name: 'notes.pdf' });
+  assert.equal(r.kind, 'pdf');
+  assert.match(r.text, /^--- Page 1 ---\nHello Canvas/);
+});
+
+test('extractFileText handles text and HTML, and explains unsupported files', async () => {
+  assert.deepEqual(await extractFileText(Buffer.from('a,b\n1,2'), { name: 'data.csv' }), { kind: 'text', text: 'a,b\n1,2' });
+  const html = await extractFileText(Buffer.from('<p>Hi</p>'), { name: 'page.html' });
+  assert.deepEqual(html, { kind: 'html', text: 'Hi' });
+  await assert.rejects(extractFileText(Buffer.from('x'), { name: 'old.ppt' }), /Older \.doc, \.ppt and \.xls files aren't supported/);
+});
+
+const office = async (files, name) => { const zip = new JSZip(); for (const [k, v] of Object.entries(files)) zip.file(k, v); return (await extractFileText(await zip.generateAsync({ type: 'nodebuffer' }), { name })).text; };
+
+test('Word: tabs, line breaks, equations, tables, footnotes and headers survive', async () => {
+  const p = (inner) => `<w:p>${inner}</w:p>`;
+  const cell = (t) => `<w:tc>${p(`<w:r><w:t>${t}</w:t></w:r>`)}</w:tc>`;
+  const text = await office({
+    'word/document.xml': `<w:document><w:body>${[
+      p('<w:pPr><w:tabs><w:tab w:val="left" w:pos="720"/></w:tabs></w:pPr><w:r><w:t>Name:</w:t><w:tab/><w:t>Date:</w:t></w:r>'),
+      p('<w:r><w:t>Line one</w:t><w:br/><w:t>Line two</w:t></w:r>'),
+      p('<w:r><w:t xml:space="preserve">Solve </w:t></w:r><m:oMath><m:r><m:t>x^2+1=0</m:t></m:r></m:oMath><w:r><w:t xml:space="preserve"> for x.</w:t></w:r>'),
+      p('<w:r><w:t>Read this</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r>'),
+    ].join('')}<w:tbl><w:tr>${cell('Essay')}${cell('Oct 3')}</w:tr><w:tr>${cell('Lab')}${cell('')}</w:tr></w:tbl></w:body></w:document>`,
+    'word/footnotes.xml': `<w:footnotes><w:footnote w:type="separator" w:id="0">${p('<w:r><w:separator/></w:r>')}</w:footnote><w:footnote w:id="2">${p('<w:r><w:footnoteRef/><w:t>Only pages 3-9</w:t></w:r>')}</w:footnote></w:footnotes>`,
+    'word/header1.xml': `<w:hdr>${p('<w:r><w:t>BIO 101, Fall</w:t></w:r>')}</w:hdr>`,
+  }, 'a.docx');
+  assert.equal(text, 'BIO 101, Fall\nName:\tDate:\nLine one\nLine two\nSolve x^2+1=0 for x.\nRead this[note 2]\nEssay | Oct 3\nLab |\n\nNotes:\n[note 2] Only pages 3-9');
+});
+
+test('PowerPoint: slides come in the order they are shown, and hidden ones say so', async () => {
+  const slide = (t, attr = '') => `<p:sld${attr}><a:p><a:r><a:t>${t}</a:t></a:r></a:p></p:sld>`;
+  const text = await office({
+    'ppt/presentation.xml': '<p:presentation><p:sldIdLst><p:sldId id="256" r:id="rId3"/><p:sldId id="257" r:id="rId2"/></p:sldIdLst></p:presentation>',
+    'ppt/_rels/presentation.xml.rels': '<Relationships><Relationship Id="rId2" Type="x/slide" Target="slides/slide1.xml"/><Relationship Target="/ppt/slides/slide2.xml" Id="rId3"/></Relationships>',
+    'ppt/slides/slide1.xml': slide('Shown second', ' show="0"'),
+    'ppt/slides/slide2.xml': slide('Shown first'),
+  }, 'a.pptx');
+  assert.equal(text, '--- Slide 1 ---\nShown first\n\n--- Slide 2 (hidden) ---\nShown second');
+});
+
+test('text files in UTF-16 and Windows-1252 read as they were written', async () => {
+  const read = async (buf, name = 'a.txt') => (await extractFileText(buf, { name })).text;
+  assert.equal(await read(Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Hello', 'utf16le')])), 'Hello');
+  assert.equal(await read(Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from('Hello', 'utf16le').swap16()])), 'Hello');
+  assert.equal(await read(Buffer.from([0x63, 0x61, 0x66, 0xe9])), 'café');
+  assert.equal(await read(Buffer.from('\ufeffcafé 中文')), 'café 中文');
+  assert.equal(officeXmlText('<a:p><a:t>caf&#xE9; &amp;#38;</a:t></a:p>', 'a:t', 'a:p'), 'café &#38;');
+});
+
+test('a crafted Office file cannot stall the reader', () => {
+  const start = Date.now();
+  for (const bit of ['<w:t ', '<w:tabs>', '<mc:Fallback>', '<w:footnoteReference ']) officeXmlText(bit.repeat(300000), 'w:t', 'w:p');
+  assert.ok(Date.now() - start < 5000);
+  assert.equal(officeXmlText('<w:p><w:t>a&#x999999;b</w:t></w:p>', 'w:t', 'w:p'), 'a&#x999999;b');
+});
+
+test('a small file whose text is used thousands of times stops at the same limit', async () => {
+  const max = 1e6;
+  const sheets = new JSZip();
+  sheets.file('xl/workbook.xml', '<workbook><sheets><sheet name="Data" r:id="a"/></sheets></workbook>');
+  sheets.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="a" Target="worksheets/sheet1.xml"/></Relationships>');
+  sheets.file('xl/sharedStrings.xml', `<sst><si><t>${'x'.repeat(10000)}</t></si></sst>`);
+  const sheet = (rows) => sheets.file('xl/worksheets/sheet1.xml', `<worksheet><sheetData>${rows}</sheetData></worksheet>`).generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+  const read = (buf, name) => extractFileText(buf, { name, maxUnzipped: max });
+  assert.equal((await read(await sheet('<row><c t="s"><v>0</v></c><c t="s"><v>0</v></c></row>'), 'data.xlsx')).text.length, 20023);
+  await assert.rejects(read(await sheet(`<row>${'<c t="s"><v>0</v></c>'.repeat(1000)}</row>`), 'data.xlsx'), /expands to more than/, 'one text in many cells');
+  await assert.rejects(read(await sheet('<row><c r="GR1"><v>7</v></c></row>'.repeat(20000)), 'data.xlsx'), /expands to more than/, 'many rows with an empty start');
+  const ods = new JSZip();
+  const cell = `<table:table-row><table:table-cell table:number-columns-repeated="50"><text:p>${'y'.repeat(200)}</text:p></table:table-cell></table:table-row>`;
+  ods.file('content.xml', cell.repeat(3));
+  assert.equal((await read(await ods.generateAsync({ type: 'nodebuffer' }), 'data.ods')).text.split(' | ').length, 148);
+  ods.file('content.xml', cell.repeat(2000));
+  await assert.rejects(read(await ods.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }), 'data.ods'), /expands to more than/);
+});
+
+test('a page does not grow without end from filled-up tables and indented lists', () => {
+  const size = (html) => html2text(html).length;
+  assert.ok(size(`<table><tr>${'<td>x</td>'.repeat(20000)}</tr>${'<tr><td>x</td></tr>'.repeat(20000)}</table>`) < 5e6);
+  assert.ok(size('<ol>'.repeat(20) + '<li>'.repeat(200000)) < 5e6);
+  assert.equal(html2text('<table><tr><td>a</td><td>b</td><td>c</td></tr><tr><td>d</td></tr></table>'), '| a | b | c |\n| --- | --- | --- |\n| d | | |');
+});
+
+test('a Word table with a very wide row is read in a moment', () => {
+  const from = performance.now();
+  const wide = officeXmlText(`<w:tr>${'<w:tc><w:p><w:t>x</w:t></w:p></w:tc><w:tc></w:tc>'.repeat(100000)}</w:tr>`, 'w:t', 'w:p');
+  assert.ok(wide.startsWith('x | | x | | x') && wide.endsWith('x |'), wide.slice(-20));
+  assert.ok(performance.now() - from < 3000, `took ${Math.round(performance.now() - from)} ms`);
+});
+
+test('a file that is one long row of spaces, or a very wide row of empty cells, is read in a moment', async (t) => {
+  const { client } = await connect(t, { override: (_m, p) => (p === '/files/7' ? { body: { id: '7', display_name: 'notes.txt', 'content-type': 'text/plain', size: 200001, url: `${BASE}/files/7/download` } } : p === '/files/7/download' || p.endsWith('/files/7/download') ? { body: `${' '.repeat(200000)}end  \t\r\n  two \t\nthree` } : null) });
+  const started = performance.now();
+  const row = await client.callTool({ name: 'read_course_file', arguments: { file_id: '7', offset: 0 } });
+  assert.match(json(row).text, /\nend  \t\r\n  two\nthree\n/);
+  assert.ok(performance.now() - started < 3000, `took ${Math.round(performance.now() - started)} ms`);
+  const sheets = new JSZip();
+  sheets.file('xl/workbook.xml', '<workbook><sheets><sheet name="Data" r:id="a"/></sheets></workbook>');
+  sheets.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="a" Target="worksheets/sheet1.xml"/></Relationships>');
+  sheets.file('xl/worksheets/sheet1.xml', `<worksheet><sheetData><row>${'<c/>'.repeat(60000)}<c><v>7</v></c><c/></row><row><c r="${'1'.repeat(200000)}A"><v>8</v></c></row></sheetData></worksheet>`);
+  const from = performance.now();
+  const r = await extractFileText(await sheets.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }), { name: 'data.xlsx' });
+  assert.match(r.text, /\| 7\n.*8$/);
+  assert.ok(performance.now() - from < 3000, `took ${Math.round(performance.now() - from)} ms`);
+});

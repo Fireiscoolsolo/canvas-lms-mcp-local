@@ -31,15 +31,19 @@ const args = process.argv.slice(2).filter((a) => a !== '--stdio');
 /** Downloads/Canvas in the home folder, so files don't end up inside npx's cache. */
 function defaultDownloadDir() {
   const downloads = path.join(os.homedir(), 'Downloads');
-  return fs.existsSync(downloads) ? path.join(downloads, 'Canvas') : path.join(SCRIPT_DIR, 'canvas-downloads');
+  return fs.existsSync(downloads) ? path.join(downloads, 'Canvas') : path.join(os.homedir(), 'Canvas downloads');
 }
 
-if (args.length) {
+if (Number(process.versions.node.split('.')[0]) < 18) {
+  // Said here, before anything newer loads and fails with a message only a programmer can read.
+  process.stderr.write(`Canvas needs a newer Node.js: this computer has ${process.versions.node}. Install the LTS version from https://nodejs.org, then restart your AI app.\n`);
+  process.exitCode = 1;
+} else if (args.length) {
   const { runCli } = await import('./cli.js');
   process.exitCode = await runCli(args);
 } else {
-  const { default: dotenv } = await import('dotenv');
-  dotenv.config({ path: path.join(SCRIPT_DIR, '.env'), quiet: true });
+  const settings = path.join(SCRIPT_DIR, '.env'); // for people who run it from the source
+  if (fs.existsSync(settings)) process.loadEnvFile?.(settings);
   const { StdioServerTransport } = await import('@modelcontextprotocol/sdk/server/stdio.js');
   const { createCanvasServer } = await import('./core/index.js');
   const { defaultStateDir } = await import('./core/state.js');
@@ -52,9 +56,11 @@ if (args.length) {
     defaultDownloadDir: defaultDownloadDir(),
     stateDir: defaultStateDir(),
     log,
-    missingTokenHelp: 'Add it to your AI app\'s Canvas settings, or run: npx canvas-lms-mcp-local setup. On Windows, the free Canvas MCP Installer Assistant can set it up for you: https://fireiscoolsolo.github.io/canvas-lms-mcp-local/app/',
+    missingTokenHelp: 'Add it to your AI app\'s Canvas settings, or run: npx canvas-lms-mcp-local setup. On Windows and Mac, the Canvas MCP Installer Assistant can set it up for you: https://fireiscoolsolo.github.io/canvas-lms-mcp-local/app/',
   });
 
+  // When the app closes during a question, writing to it fails. Without these, reporting that failure fails too, forever.
+  for (const pipe of [process.stdout, process.stderr]) pipe.on('error', () => {});
   process.on('uncaughtException', (e) => canvas.log(`uncaught: ${e.stack || e.message}`));
   process.on('unhandledRejection', (e) => canvas.log(`unhandled rejection: ${e?.stack || e}`));
 

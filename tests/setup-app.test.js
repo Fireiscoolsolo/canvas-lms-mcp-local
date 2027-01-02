@@ -70,11 +70,11 @@ function loadPick() {
 
 test('pick.js gives a Mac the dmg and everything else the Windows installer', () => {
   const { pickDownload } = loadPick();
-  const feed = { version: '1.0.0', url: 'W0', platforms: { win32: { version: '1.0.0', url: 'W' }, darwin: { version: '1.0.0', url: 'Z', dmg: 'D' } } };
-  assert.deepEqual({ ...pickDownload(feed, 'mac') }, { system: 'mac', url: 'D', version: '1.0.0' });
-  assert.deepEqual({ ...pickDownload(feed, 'windows') }, { system: 'windows', url: 'W', version: '1.0.0' });
+  const feed = { version: '1.0.0', url: 'W0', platforms: { win32: { version: '1.0.0', url: 'W', sha256: 'w' }, darwin: { version: '1.0.0', url: 'Z', sha256: 'z', dmg: 'D', dmgSha256: 'd' } } };
+  assert.deepEqual({ ...pickDownload(feed, 'mac') }, { system: 'mac', url: 'D', version: '1.0.0', sha256: 'd' }, 'the fingerprint of the dmg, not of the zip');
+  assert.deepEqual({ ...pickDownload(feed, 'windows') }, { system: 'windows', url: 'W', version: '1.0.0', sha256: 'w' });
   const old = { version: '0.4.3', url: 'W' };
-  assert.deepEqual({ ...pickDownload(old, 'windows') }, { system: 'windows', url: 'W', version: '0.4.3' }, 'a file without platforms still gives Windows');
+  assert.deepEqual({ ...pickDownload(old, 'windows') }, { system: 'windows', url: 'W', version: '0.4.3', sha256: undefined }, 'a file without platforms still gives Windows');
   assert.equal(pickDownload(old, 'mac'), null, 'no Mac build: nothing to hand a Mac');
   assert.equal(pickDownload(null, 'windows'), null);
 });
@@ -93,6 +93,27 @@ test('pick.js tells a Mac from Windows and an iPad, and ?os= overrides it', () =
   assert.equal(systemFor('?os=windows', mac), 'windows');
   assert.equal(systemFor('?os=mac', win), 'mac');
   assert.equal(systemFor('?os=linux', win), 'windows', 'anything else falls back to what the browser says');
+});
+
+test('pick.js never hands a Windows installer to something that cannot run it', () => {
+  const { systemFor } = loadPick();
+  const cannot = {
+    iPhone: { platform: 'iPhone', userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', maxTouchPoints: 5 },
+    Android: { platform: 'Linux armv81', userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 8)', maxTouchPoints: 5 },
+    iPad: { platform: 'MacIntel', userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', maxTouchPoints: 5 },
+    Chromebook: { platform: 'Linux x86_64', userAgent: 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0)', maxTouchPoints: 0 },
+    Linux: { platform: 'Linux x86_64', userAgent: 'Mozilla/5.0 (X11; Linux x86_64)', maxTouchPoints: 0 },
+  };
+  for (const [name, nav] of Object.entries(cannot)) {
+    assert.equal(systemFor('', nav), 'other', name);
+    // The "Download for Windows" buttons on the site carry ?os=windows, and a shared link is mostly opened on a phone.
+    assert.equal(systemFor('?os=windows', nav), 'other', `${name}, from the Windows button`);
+  }
+  assert.equal(systemFor('', { platform: 'Win32', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', maxTouchPoints: 10 }), 'windows', 'a Windows laptop with a touch screen is still Windows');
+  const download = read('download/index.html');
+  assert.match(download, /data-for="other"/, 'the page says to open it on a computer');
+  assert.match(download, /id="copy-link"/);
+  assert.match(download, /href="mailto:\?/);
 });
 
 test('the download page and the app page use pick.js and offer both systems', () => {

@@ -13,7 +13,7 @@ const check = args.includes('--check');
 const target = path.resolve(args.find((a) => !a.startsWith('--')) || path.join(ROOT, '..', 'canvas-lms-mcp-server'));
 const FOLDERS = ['core', path.join('tests', 'core')];
 // Single files both repos keep the same. Files here are copied and checked, but never removed from the other repo.
-const FILES = [path.join('scripts', 'release-check.mjs'), path.join('scripts', 'profile-table.mjs')];
+const FILES = [path.join('scripts', 'release-check.mjs'), path.join('scripts', 'profile-table.mjs'), path.join('scripts', 'mcp-publisher.json')];
 
 if (!fs.existsSync(path.join(target, 'package.json'))) {
   console.error(`No repo at ${target}. Pass the path to canvas-lms-mcp-server.`);

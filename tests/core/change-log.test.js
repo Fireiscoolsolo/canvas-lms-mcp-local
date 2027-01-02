@@ -5,91 +5,76 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { connect, tokenIn } from './fake-canvas.js';
+import { createStateStore } from '../../core/state.js';
+import { connect, json, text, tokenIn } from './fake-canvas.js';
 import { createChangeLog, changeLogSetting, CHANGE_LOG_FILE, OLD_CHANGE_LOG_FILE } from '../../core/change-log.js';
 
-const text = (r) => (r.content || []).map((c) => c.text || '').join('\n');
-const answer = (r) => { const t = text(r); return JSON.parse(t.slice(t.indexOf('{'))); };
 const logOf = (dir) => {
   const file = path.join(dir, 'state', CHANGE_LOG_FILE);
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
 };
 const SECRET = 'My whole essay about photosynthesis';
 
-test('a submission is recorded with its IDs and none of its text', async () => {
-  const { client, dir, close } = await connect({ clientCapabilities: { elicitation: {} }, onElicit: () => ({ action: 'accept', content: { confirm: true } }) });
-  try {
-    await client.callTool({ name: 'submit_assignment_text', arguments: { course_id: '1', assignment_id: '2', body: SECRET, comment: 'please grade' } });
-    const raw = fs.readFileSync(path.join(dir, 'state', CHANGE_LOG_FILE), 'utf8');
-    assert.ok(!raw.includes(SECRET) && !raw.includes('please grade'), 'no text the student wrote');
-    assert.ok(!raw.includes('test-token'), 'no token');
-    const [entry] = logOf(dir);
-    assert.equal(entry.tool, 'submit_assignment_text');
-    assert.equal(entry.outcome, 'done');
-    assert.equal(entry.confirmed_by, 'asked in the app');
-    assert.deepEqual(entry.ids, { course_id: '1', assignment_id: '2' });
-    assert.ok(!Number.isNaN(Date.parse(entry.at)));
-  } finally { await close(); }
+test('a submission is recorded with its IDs and none of its text', async (t) => {
+  const { client, dir } = await connect(t, { clientCapabilities: { elicitation: {} }, onElicit: () => ({ action: 'accept', content: {} }) });
+  await client.callTool({ name: 'submit_assignment_text', arguments: { course_id: '1', assignment_id: '2', body: SECRET, comment: 'please grade' } });
+  const raw = fs.readFileSync(path.join(dir, 'state', CHANGE_LOG_FILE), 'utf8');
+  assert.ok(!raw.includes(SECRET) && !raw.includes('please grade'), 'no text the student wrote');
+  assert.ok(!raw.includes('test-token'), 'no token');
+  const [entry] = logOf(dir);
+  assert.equal(entry.tool, 'submit_assignment_text');
+  assert.equal(entry.outcome, 'done');
+  assert.equal(entry.confirmed_by, 'asked in the app');
+  assert.deepEqual(entry.ids, { course_id: '1', assignment_id: '2' });
+  assert.ok(!Number.isNaN(Date.parse(entry.at)));
 });
 
-test('a declined confirmation is recorded as cancelled, and a preview alone is not recorded', async () => {
-  const no = await connect({ clientCapabilities: { elicitation: {} }, onElicit: () => ({ action: 'decline' }) });
-  try {
-    await no.client.callTool({ name: 'send_message', arguments: { recipients: ['5'], subject: 'Hi', body: SECRET } });
-    assert.deepEqual(logOf(no.dir).map((e) => [e.tool, e.outcome]), [['send_message', 'cancelled']]);
-  } finally { await no.close(); }
+test('a declined confirmation is recorded as cancelled, and a preview alone is not recorded', async (t) => {
+  const no = await connect(t, { clientCapabilities: { elicitation: {} }, onElicit: () => ({ action: 'decline' }) });
+  await no.client.callTool({ name: 'send_message', arguments: { recipients: ['5'], subject: 'Hi', body: SECRET } });
+  assert.deepEqual(logOf(no.dir).map((e) => [e.tool, e.outcome]), [['send_message', 'cancelled']]);
 
-  const { client, dir, close } = await connect({ elicitation: false });
-  try {
-    const args = { course_id: '1', topic_id: '3', message: SECRET };
-    const preview = await client.callTool({ name: 'post_entry', arguments: args });
-    assert.deepEqual(logOf(dir), [], 'nothing happened yet');
-    await client.callTool({ name: 'post_entry', arguments: { ...args, confirm: true, confirm_token: tokenIn(preview) } });
-    await client.callTool({ name: 'post_entry', arguments: { ...args, confirm: true, confirm_token: 'made-up' } });
-    assert.deepEqual(logOf(dir).map((e) => [e.outcome, e.confirmed_by]), [['done', 'preview and one-time token'], ['refused', 'preview and one-time token']]);
-  } finally { await close(); }
+  const { client, dir } = await connect(t, { elicitation: false });
+  const args = { course_id: '1', topic_id: '3', message: SECRET };
+  const preview = await client.callTool({ name: 'post_entry', arguments: args });
+  assert.deepEqual(logOf(dir), [], 'nothing happened yet');
+  await client.callTool({ name: 'post_entry', arguments: { ...args, confirm: true, confirm_token: tokenIn(preview) } });
+  await client.callTool({ name: 'post_entry', arguments: { ...args, confirm: true, confirm_token: 'made-up' } });
+  assert.deepEqual(logOf(dir).map((e) => [e.outcome, e.confirmed_by]), [['done', 'preview and one-time token'], ['refused', 'preview and one-time token']]);
 });
 
-test('a change that needs no confirmation is recorded too, and a bad ID is recorded as refused without the bad value', async () => {
-  const { client, dir, close } = await connect();
-  try {
-    await client.callTool({ name: 'mark_topic_read', arguments: { course_id: '1', topic_id: '3' } });
-    await client.callTool({ name: 'mark_topic_read', arguments: { course_id: '1', topic_id: '../../users/self' } });
-    const [ok, bad] = logOf(dir);
-    assert.deepEqual([ok.outcome, ok.confirmed_by], ['done', 'not needed']);
-    assert.equal(bad.outcome, 'refused');
-    assert.equal(bad.ids.topic_id, '[not an ID]');
-    await client.callTool({ name: 'list_courses', arguments: {} });
-    assert.equal(logOf(dir).length, 2, 'reading is never recorded');
-  } finally { await close(); }
+test('a change that needs no confirmation is recorded too, and a bad ID is recorded as refused without the bad value', async (t) => {
+  const { client, dir } = await connect(t);
+  await client.callTool({ name: 'mark_topic_read', arguments: { course_id: '1', topic_id: '3' } });
+  await client.callTool({ name: 'mark_topic_read', arguments: { course_id: '1', topic_id: '../../users/self' } });
+  const [ok, bad] = logOf(dir);
+  assert.deepEqual([ok.outcome, ok.confirmed_by], ['done', 'not needed']);
+  assert.equal(bad.outcome, 'refused');
+  assert.equal(bad.ids.topic_id, '[not an ID]');
+  await client.callTool({ name: 'list_courses', arguments: {} });
+  assert.equal(logOf(dir).length, 2, 'reading is never recorded');
 });
 
-test('get_change_log lists changes newest first and works before a token is set', async () => {
-  const { client, close } = await connect({ clientCapabilities: { elicitation: {} }, onElicit: () => ({ action: 'accept', content: { confirm: true } }) });
-  try {
-    await client.callTool({ name: 'mark_topic_read', arguments: { course_id: '1', topic_id: '3' } });
-    await client.callTool({ name: 'send_message', arguments: { recipients: ['5'], subject: 'Hi', body: SECRET } });
-    const r = answer(await client.callTool({ name: 'get_change_log', arguments: {} }));
-    assert.equal(r.recording, true);
-    assert.deepEqual(r.changes.map((c) => c.tool), ['send_message', 'mark_topic_read']);
-    assert.ok(r.changes[0].when, 'a readable time');
-  } finally { await close(); }
-  const empty = await connect({ env: { CANVAS_API_TOKEN: '' } });
-  try {
-    const r = await empty.client.callTool({ name: 'get_change_log', arguments: {} });
-    assert.ok(!r.isError, text(r));
-  } finally { await empty.close(); }
+test('get_change_log lists changes newest first and works before a token is set', async (t) => {
+  const { client } = await connect(t, { clientCapabilities: { elicitation: {} }, onElicit: () => ({ action: 'accept', content: {} }) });
+  await client.callTool({ name: 'mark_topic_read', arguments: { course_id: '1', topic_id: '3' } });
+  await client.callTool({ name: 'send_message', arguments: { recipients: ['5'], subject: 'Hi', body: SECRET } });
+  const r = json(await client.callTool({ name: 'get_change_log', arguments: {} }));
+  assert.equal(r.recording, true);
+  assert.deepEqual(r.changes.map((c) => c.tool), ['send_message', 'mark_topic_read']);
+  assert.ok(r.changes[0].when, 'a readable time');
+  const empty = await connect(t, { env: { CANVAS_API_TOKEN: '' } });
+  const early = await empty.client.callTool({ name: 'get_change_log', arguments: {} });
+  assert.ok(!early.isError, text(early));
 });
 
-test('CANVAS_CHANGE_LOG=off writes nothing, and a value nobody can read leaves it on', async () => {
+test('CANVAS_CHANGE_LOG=off writes nothing, and a value nobody can read leaves it on', async (t) => {
   for (const v of ['off', 'OFF', 'false', '0', 'no']) {
     assert.equal(changeLogSetting({ CANVAS_CHANGE_LOG: v }).on, false, v);
-    const { client, dir, close } = await connect({ env: { CANVAS_CHANGE_LOG: v } });
-    try {
-      await client.callTool({ name: 'mark_topic_read', arguments: { course_id: '1', topic_id: '3' } });
-      assert.ok(!fs.existsSync(path.join(dir, 'state', CHANGE_LOG_FILE)), v);
-      assert.equal(answer(await client.callTool({ name: 'get_change_log', arguments: {} })).recording, false);
-    } finally { await close(); }
+    const { client, dir } = await connect(t, { env: { CANVAS_CHANGE_LOG: v } });
+    await client.callTool({ name: 'mark_topic_read', arguments: { course_id: '1', topic_id: '3' } });
+    assert.ok(!fs.existsSync(path.join(dir, 'state', CHANGE_LOG_FILE)), v);
+    assert.equal(json(await client.callTool({ name: 'get_change_log', arguments: {} })).recording, false);
   }
   for (const v of [undefined, '', 'on', 'true', '1', 'yes']) assert.deepEqual(changeLogSetting(v === undefined ? {} : { CANVAS_CHANGE_LOG: v }), { on: true, problem: '' }, v);
   const odd = changeLogSetting({ CANVAS_CHANGE_LOG: 'sometimes' });
@@ -120,18 +105,35 @@ test('without a state folder it remembers this run only', () => {
   assert.equal(log.file, null);
 });
 
-test('the change log can never be uploaded to Canvas', async () => {
+test('the change log can never be uploaded to Canvas', async (t) => {
   const calls = [];
-  const { client, dir, close } = await connect({ calls });
+  const { client, dir } = await connect(t, { calls });
+  for (const name of [CHANGE_LOG_FILE, OLD_CHANGE_LOG_FILE]) {
+    const file = path.join(dir, 'elsewhere', name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, '{}\n');
+    const r = await client.callTool({ name: 'upload_to_my_files', arguments: { file_path: file } });
+    assert.equal(r.isError, true, name);
+    assert.match(text(r), /private file/);
+  }
+  assert.ok(!calls.some((c) => c.method === 'POST'), 'nothing was sent');
+});
+
+test('what the server remembers is readable only by you, like the list of changes', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canvas-state-'));
+  const real = { mkdirSync: fs.mkdirSync, writeFileSync: fs.writeFileSync };
+  const modes = [];
+  fs.mkdirSync = (p, o) => { modes.push(o.mode); return real.mkdirSync(p, o); };
+  fs.writeFileSync = (p, d, o) => { modes.push(o?.mode); return real.writeFileSync(p, d, o); };
   try {
-    for (const name of [CHANGE_LOG_FILE, OLD_CHANGE_LOG_FILE]) {
-      const file = path.join(dir, 'elsewhere', name);
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, '{}\n');
-      const r = await client.callTool({ name: 'upload_to_my_files', arguments: { file_path: file } });
-      assert.equal(r.isError, true, name);
-      assert.match(text(r), /private file/);
-    }
-    assert.ok(!calls.some((c) => c.method === 'POST'), 'nothing was sent');
-  } finally { await close(); }
+    const store = createStateStore(path.join(dir, 'state'));
+    store.set('a', 1);
+    assert.deepEqual(modes, [0o700, 0o600]);
+    if (process.platform !== 'win32') assert.deepEqual([path.dirname(store.file), store.file].map((f) => fs.statSync(f).mode & 0o777), [0o700, 0o600]);
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'state')), ['state.json'], 'no temp file stays behind');
+    assert.equal(createStateStore(path.join(dir, 'state')).get('a'), 1);
+  } finally {
+    Object.assign(fs, real);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

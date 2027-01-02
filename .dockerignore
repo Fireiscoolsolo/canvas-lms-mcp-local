@@ -1,0 +1,13 @@
+node_modules
+.git
+.github
+.env
+.env.*
+tests
+docs
+dist
+mcpb
+scripts
+*.log
+.gitattributes
+Dockerfile

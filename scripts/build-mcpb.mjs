@@ -32,8 +32,8 @@ add(path.join('docs', 'icon.png'), 'icon.png');
 for (const f of ['index.js', 'cli.js', 'package.json', 'LICENSE', 'README.md']) add(f, path.join('server', f));
 addTree('core', path.join('server', 'core'));
 addTree('lib', path.join('server', 'lib'));
-// Dependencies, without source maps, markdown, tests or the npm bin shims (none are needed at run time).
-addTree('node_modules', path.join('server', 'node_modules'), (f) => /(^|[\\/])(\.bin|\.cache|__tests__)([\\/]|$)|\.(map|md|markdown)$/i.test(f) || f === '.package-lock.json');
+// Dependencies, without source maps, markdown, tests or the npm bin shims (none are needed at run time). Licences stay.
+addTree('node_modules', path.join('server', 'node_modules'), (f) => /(^|[\\/])(\.bin|\.cache|__tests__)([\\/]|$)|\.map$|(^|[\\/])(?!licen[cs]e|copying|notice)[^\\/]*\.(md|markdown)$/i.test(f) || f === '.package-lock.json');
 
 fs.mkdirSync(path.join(ROOT, 'dist'), { recursive: true });
 const out = path.join(ROOT, 'dist', 'canvas-lms.mcpb');

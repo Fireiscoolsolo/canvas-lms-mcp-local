@@ -25,14 +25,18 @@ export function createStateStore(dir) {
     file,
     get: (key) => load()[key],
     set(key, value) {
+      if (file) data = null; // another server may have written since: keep its entries
       const d = load();
       d[key] = value;
       if (!file) return;
+      const tmp = `${file}.tmp-${process.pid}`; // two servers may write at the same moment
       try {
-        fs.mkdirSync(dir, { recursive: true });
-        fs.writeFileSync(`${file}.tmp`, JSON.stringify(d, null, 2));
-        fs.renameSync(`${file}.tmp`, file);
-      } catch { /* read-only folder: remembered for this run only */ }
+        fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+        fs.writeFileSync(tmp, JSON.stringify(d, null, 2), { mode: 0o600 });
+        fs.renameSync(tmp, file);
+      } catch { // read-only folder: remembered for this run only
+        try { fs.rmSync(tmp, { force: true }); } catch { /* nothing was written */ }
+      }
     },
   };
 }

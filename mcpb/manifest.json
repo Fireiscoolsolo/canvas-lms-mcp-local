@@ -1,17 +1,17 @@
 {
   "manifest_version": "0.3",
   "name": "canvas-lms",
-  "display_name": "Canvas LMS",
+  "display_name": "Canvas MCP (unofficial)",
   "version": "1.4.0",
   "description": "Your Canvas courses in Claude: grades, deadlines, assignments, messages and study plans.",
-  "long_description": "Connects Claude Desktop to your school's Canvas LMS with 242 student tools: what's due this week, your grades and what you need on the rest, assignment instructions and rubrics, announcements and messages, course files (PDF, Word, PowerPoint), a daily briefing, study plans and calendar export. Anything that posts, submits or sends goes through a confirmation step first. Your token stays on this computer and is only sent to your school's Canvas.",
+  "long_description": "Connects Claude Desktop to your school's Canvas LMS with 242 student tools: what's due this week, your grades and what you need on the rest, assignment instructions and rubrics, announcements and messages, course files (PDF, Word, PowerPoint), a daily briefing, study plans and calendar export. Anything that posts, submits or sends goes through a confirmation step first. Your token stays on this computer and is only sent to your school's Canvas. Not affiliated with Instructure, Anthropic or OpenAI. Canvas is a trademark of Instructure, Inc.",
   "author": {
     "name": "Fireiscoolsolo",
     "url": "https://github.com/Fireiscoolsolo"
   },
   "homepage": "https://fireiscoolsolo.github.io/canvas-lms-mcp-local/",
   "documentation": "https://github.com/Fireiscoolsolo/canvas-lms-mcp-local#readme",
-  "support": "https://github.com/Fireiscoolsolo/canvas-lms-mcp-local/issues",
+  "support": "https://fireiscoolsolo.github.io/canvas-lms-mcp-local/help/",
   "repository": {
     "type": "git",
     "url": "https://github.com/Fireiscoolsolo/canvas-lms-mcp-local.git"
@@ -27,7 +27,8 @@
         "CANVAS_BASE_URL": "${user_config.canvas_url}",
         "CANVAS_API_TOKEN": "${user_config.canvas_token}",
         "CANVAS_ALLOW_WRITES": "${user_config.allow_writes}",
-        "CANVAS_PROFILE": "${user_config.profile}"
+        "CANVAS_PROFILE": "${user_config.profile}",
+        "CANVAS_DOWNLOAD_DIR": "${user_config.download_dir}"
       }
     }
   },
@@ -59,8 +60,14 @@
     "profile": {
       "type": "string",
       "title": "Which tools to turn on",
-      "description": "full (every tool), or a smaller set: essentials, core, study, grades or readonly. A number from 1 to 6 works too. Fewer tools can help Claude pick the right one.",
+      "description": "full (every tool), or a smaller set: essentials, core, study, grades or readonly. A number from 1 to 6 works too. Fewer tools can help Claude pick the right one. Check the spelling: with a name it can't read, the tools stop and say so.",
       "default": "full",
+      "required": false
+    },
+    "download_dir": {
+      "type": "directory",
+      "title": "Download folder",
+      "description": "Where Claude saves course files. Leave it empty to use Canvas inside your Downloads folder.",
       "required": false
     }
   },

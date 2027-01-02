@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help with Canvas MCP: common problems, updating, removing, refunds</title>
+<meta name="description" content="Fixes for the common problems when Canvas doesn't show up in Claude or ChatGPT, and how to update, remove, get support or a refund.">
+<link rel="canonical" href="https://fireiscoolsolo.github.io/canvas-lms-mcp-local/help/">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="stylesheet" href="../page.css">
+</head>
+<body>
+<main>
+  <p><a href="../">Canvas MCP Local</a> · <a href="../app/">The app</a> · <a href="https://fireiscoolsolo.github.io/canvas-lms-mcp-server/">Canvas MCP Remote</a></p>
+  <h1>Help</h1>
+  <p>Start with the test: ask your AI app to <b>run test_connection</b>. It says what works and what doesn't. In the app, open <b>Your setup</b> instead.</p>
+  <p class="box"><b>ePortfolios are gone.</b> Canvas ended them on December 30, 2026, so they can't be opened any more, here or in Canvas.</p>
+
+  <h2 id="problems">Common problems</h2>
+  <div class="tbl"><table>
+    <tr><th>What you see</th><th>What to do</th></tr>
+    <tr id="claude"><td>Canvas doesn't show up in Claude Desktop</td><td>Quit Claude all the way: right-click its icon next to the clock and choose <b>Exit</b> or <b>Quit</b> (on a Mac, press ⌘Q). Then open it again. Closing the window isn't enough</td></tr>
+    <tr id="chatgpt"><td>Canvas doesn't show up in the ChatGPT app</td><td>Start a <b>new chat</b>. If a normal chat doesn't show it, try a <b>Codex</b> chat in the same app. Then quit ChatGPT all the way and open it again</td></tr>
+    <tr id="expired"><td>Canvas says 401, or your token stopped working</td><td>It ran out. <a href="../token/#renew">Make a new one</a> and put it where the old one was</td></tr>
+    <tr id="no-button"><td>There's no + New Access Token button</td><td>Your school has turned it off. <a href="../token/#missing">What you can ask them</a></td></tr>
+    <tr id="npx"><td><code>npx</code> not found, or <code>spawn npx ENOENT</code></td><td>Install <a href="https://nodejs.org">Node.js</a>, then restart your AI app. If it still fails, run <code>npx canvas-lms-mcp-local setup</code>, which writes the full path</td></tr>
+    <tr id="oserror3"><td>ChatGPT says "The system cannot find the path specified (os error 3)"</td><td>The whole line is in <b>Command to launch</b>. Put only <code>cmd</code> there, and <code>/c</code>, <code>npx</code>, <code>-y</code> and <code>canvas-lms-mcp-local@latest</code> each in its own <b>Arguments</b> box</td></tr>
+    <tr id="two-schools"><td>You have two schools, or two accounts</td><td>Run <code>npx canvas-lms-mcp-local setup --name college</code> for the second one. Both stay in your app, each with its own token</td></tr>
+    <tr id="wrong-package"><td>The commands in this guide don't work after you installed <code>canvas-lms-mcp</code></td><td>That is somebody else's project with nearly the same name. This one ends in <code>-local</code> or <code>-remote</code></td></tr>
+    <tr id="slow"><td>The first start is slow</td><td>The server downloads itself the first time. Later starts are fast</td></tr>
+    <tr id="limits"><td>You reach your AI app's usage limit quickly</td><td>Switch on <a href="../#profiles">a smaller set of tools</a>, such as <code>essentials</code></td></tr>
+    <tr id="windows"><td>Windows says "Windows protected your PC"</td><td>The app isn't code-signed yet. Click <b>More info</b>, then <b>Run anyway</b>. You can check the file first: the download page shows its fingerprint</td></tr>
+    <tr id="smart-app-control"><td>Windows says Smart App Control blocked the app, with no <b>Run anyway</b></td><td>Leave that protection on. Use <a href="../#terminal">the one command</a> or the Claude extension instead: they do the same job</td></tr>
+    <tr id="school-account"><td>Your Claude or ChatGPT account is from your school</td><td>Your school decides which tools it may use, so adding Canvas can be blocked there. Your own account has no such limit</td></tr>
+    <tr id="free-canvas"><td>You use a free Canvas account, not your school's</td><td>Free for Teacher and Canvas Lite accounts can't make tokens any more, so this can't reach them</td></tr>
+    <tr id="intel-mac"><td>You use the ChatGPT app on a Mac with an Intel chip</td><td>OpenAI stops supporting it on January 15, 2027. Claude Desktop is the safer choice there</td></tr>
+    <tr id="phone"><td>It doesn't work on a phone, iPad or Chromebook</td><td>The server needs a Windows, Mac or Linux computer. With <a href="https://fireiscoolsolo.github.io/canvas-lms-mcp-server/">Remote</a> on that computer, you can ask from your phone</td></tr>
+    <tr id="offline"><td>Remote stopped working on your phone</td><td>The computer that runs it has to be on, awake and online. On it, run <code>canvas-lms-mcp-remote doctor</code> from your settings folder</td></tr>
+    <tr id="ngrok-old"><td><code>ERR_NGROK_121</code></td><td>Your ngrok is too old. Run <code>ngrok update</code></td></tr>
+    <tr id="ngrok-3200"><td><code>ERR_NGROK_3200</code> (endpoint offline)</td><td>No computer is serving right now. Run <code>canvas-lms-mcp-remote restart</code> from your settings folder</td></tr>
+    <tr id="ngrok-334"><td><code>ERR_NGROK_334</code> (already online)</td><td>Another of your computers is serving. That's normal on a backup computer</td></tr>
+  </table></div>
+
+  <h2 id="update">Update</h2>
+  <ul>
+    <li><b>Claude extension:</b> download it again from <a href="../#setup">the setup page</a> and open it.</li>
+    <li><b>Local with <code>npx</code>:</b> with <code>canvas-lms-mcp-local@latest</code> in your AI app's settings, it gets the newest version when the app starts.</li>
+    <li><b>Remote:</b> <code>npm install -g canvas-lms-mcp-remote@latest</code>, then <code>canvas-lms-mcp-remote restart</code> from your settings folder.</li>
+    <li><b>The app:</b> it tells you when there's a new version.</li>
+  </ul>
+
+  <h2 id="remove">Remove everything</h2>
+  <ol>
+    <li><a href="../token/#revoke">Delete the token in Canvas</a>. From then on nothing can reach your account.</li>
+    <li>Take Canvas out of your AI app: remove the extension in Claude's settings, run <code>npx canvas-lms-mcp-local remove</code>, or use <b>Auto remove</b> in the app (free).</li>
+    <li>For Remote, run <code>canvas-lms-mcp-remote uninstall</code> from your settings folder, and remove the connector in Claude.</li>
+  </ol>
+
+  <h2 id="stuck">Still stuck?</h2>
+  <p>Write to <a href="mailto:fireiscoolsolo@gmail.com">fireiscoolsolo@gmail.com</a>. Say which AI app and which computer you use, and what you see. In the app, <b>Support → Copy my setup info</b> collects that with your secrets hidden. I'm a student too, so an answer can take a few days. Never send me your token, and I won't ask for it, for a password or for control of your computer.</p>
+
+  <h2 id="refunds">Refunds for the $5 app</h2>
+  <p>If Auto install doesn't work for you and I can't fix the problem, you get a full refund within 7 days of buying. Reply to your receipt or write to <a href="mailto:fireiscoolsolo@gmail.com">fireiscoolsolo@gmail.com</a>. The free guides, both servers and Auto remove keep working without a key.</p>
+  <p>Not affiliated with Instructure, Anthropic or OpenAI. Canvas is a trademark of Instructure, Inc. · <a href="../help/">Help</a> · <a href="../privacy/">Privacy</a></p>
+</main>
+</body>
+</html>

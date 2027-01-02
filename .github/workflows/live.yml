@@ -1,0 +1,39 @@
+# Once a day: is everything people download still there? npm, the MCP Registry, the GitHub releases of both editions, both
+# websites, and every link and checksum in the setup app's update files. GitHub e-mails the owner when it fails, and
+# switches this off after 60 days without a commit (it can be switched on again under Actions).
+name: Live check
+
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: canvas-lms-mcp-local
+      - name: The other edition
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Fireiscoolsolo/canvas-lms-mcp-server
+          path: canvas-lms-mcp-server
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: node canvas-lms-mcp-local/scripts/release-status.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Both websites answer
+        if: always()
+        run: |
+          for page in canvas-lms-mcp-local/ canvas-lms-mcp-local/app/ canvas-lms-mcp-local/download/ canvas-lms-mcp-server/; do
+            curl --fail --silent --show-error --location --retry 3 --output /dev/null "https://fireiscoolsolo.github.io/$page" || bad=1
+          done
+          exit "${bad:-0}"

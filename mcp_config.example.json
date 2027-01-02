@@ -2,7 +2,7 @@
   "mcpServers": {
     "canvas": {
       "command": "npx",
-      "args": ["-y", "canvas-lms-mcp-local"],
+      "args": ["-y", "canvas-lms-mcp-local@latest"],
       "env": {
         "CANVAS_API_TOKEN": "your_token_here",
         "CANVAS_BASE_URL": "https://yourschool.instructure.com"
