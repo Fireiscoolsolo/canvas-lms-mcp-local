@@ -8,7 +8,7 @@ Security fixes go into the newest release only, so keep it up to date. On Window
 | The newest release | Yes |
 | Anything older | No. Update first |
 
-It needs Node.js 18 or newer. Every change is tested on Node 18, 20, 22, 24 and 26, on Windows, macOS and Linux.
+It needs Node.js 22 or newer. Every change is tested on Node 22, 24 and 26, on Windows, macOS and Linux.
 
 ## Threat model
 

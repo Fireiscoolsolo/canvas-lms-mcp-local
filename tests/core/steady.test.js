@@ -24,7 +24,9 @@ test('a read that was waiting when a change started never leaves the old answer 
   assert.equal((await c.get('/x')).grade, 'after');
 });
 
-test('a read Canvas never answers is not asked again, and does not hold up the others', async () => {
+test('a read Canvas never answers is not asked again, and does not hold up the others', async (t) => {
+  const awake = setInterval(() => {}, 1000); // up to Node 22, the client's own time limit doesn't keep a test running
+  t.after(() => clearInterval(awake));
   let asked = 0;
   const c = client((u, o) => { if (!String(u).includes('slow')) return Promise.resolve(json({ ok: 1 })); asked++; return new Promise((_r, no) => { o.signal.addEventListener('abort', () => no(o.signal.reason)); }); }, { timeoutMs: 80 });
   const slow = c.get('/slow').catch((e) => e);

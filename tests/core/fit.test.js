@@ -249,3 +249,16 @@ test('questions about every course ask about three courses at once, and answer i
     }
   } finally { await close(); }
 });
+
+test('on a Node.js without security fixes Canvas still works, and the user hears about it once', async () => {
+  for (const [nodeVersion, told] of [['18.20.0', true], ['20.11.1', true], ['22.1.0', false], ['26.0.0', false]]) {
+    const { client, close } = await connect({ serverOptions: { nodeVersion } });
+    try {
+      const first = await client.callTool({ name: 'list_courses', arguments: {} });
+      const second = await client.callTool({ name: 'list_courses', arguments: {} });
+      assert.ok(!first.isError, nodeVersion);
+      assert.equal(/^Heads up \(tell the user\): .*Node\.js/.test(text(first)), told, nodeVersion);
+      assert.doesNotMatch(text(second), /Node\.js/, 'not in every answer');
+    } finally { await close(); }
+  }
+});

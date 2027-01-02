@@ -42,8 +42,8 @@ if (Number(process.versions.node.split('.')[0]) < 18) {
   const { runCli } = await import('./cli.js');
   process.exitCode = await runCli(args);
 } else {
-  const { default: dotenv } = await import('dotenv');
-  dotenv.config({ path: path.join(SCRIPT_DIR, '.env'), quiet: true });
+  const settings = path.join(SCRIPT_DIR, '.env'); // for people who run it from the source
+  if (fs.existsSync(settings)) process.loadEnvFile?.(settings);
   const { StdioServerTransport } = await import('@modelcontextprotocol/sdk/server/stdio.js');
   const { createCanvasServer } = await import('./core/index.js');
   const { defaultStateDir } = await import('./core/state.js');

@@ -13,6 +13,7 @@ import { planStudyBlocks, estimateHours, parseClock } from '../../core/study-pla
 import { calculateScenarios, cutoffsFromStandard } from '../../core/grade-calculators.js';
 import { matchToken } from '../../core/token-watch.js';
 import { resolveToken, readConfig } from '../../core/config.js';
+import { stillToDo } from '../../core/shared.js';
 
 test('errors explain what happened and how to fix it', () => {
   const url = 'https://s.example.edu/api/v1/users/self';
@@ -181,4 +182,10 @@ test('the token can come from the environment, a file, or the password store', (
 
 test('a download folder the Claude extension left empty means the usual one', () => {
   assert.equal(readConfig({ CANVAS_DOWNLOAD_DIR: '${user_config.download_dir}' }, { defaultDownloadDir: os.tmpdir() }).downloadDir, os.tmpdir());
+});
+
+test('work is still to do until it is handed in, and again when the teacher asks for it again', () => {
+  const item = (submissions, more = {}) => stillToDo({ submissions, ...more });
+  assert.deepEqual([item({}), item(false), item({ submitted: true }), item({ graded: true }), item({ excused: true }), item({}, { planner_override: { marked_complete: true } })], [true, true, false, false, false, false]);
+  assert.equal(item({ submitted: true, graded: true, redo_request: true }), true);
 });

@@ -58,6 +58,10 @@ function instructionsFor(cfg, on) {
   return [...all, `Only the ${cfg.profileTitle} tool profile is on (${on.size} tools); search_tools also lists the tools that are switched off and how to turn them on.`].join(' ');
 }
 
+/** Node.js before 22 gets no security fixes any more. Canvas still works on it, so the user is told instead of losing it. */
+const oldNode = (version) => (Number(version.split('.')[0]) < 22
+  ? `Heads up (tell the user): the computer that runs the Canvas server has Node.js ${version}, which gets no security fixes any more and can't read PDFs here. Install the LTS version from https://nodejs.org. A later version of this server will need it.` : null);
+
 /**
  * Build the MCP server with every tool registered.
  *   env               environment variables (config is read from these)
@@ -72,7 +76,7 @@ function instructionsFor(cfg, on) {
  */
 export function createCanvasServer({
   env = process.env, version = '0.0.0', defaultDownloadDir, stateDir = null, log = () => {},
-  elicitation = true, fileLink = localFileLink, missingTokenHelp = '', secrets = [], fetchImpl, toolTimeoutMs, downloadLimitBytes,
+  elicitation = true, fileLink = localFileLink, missingTokenHelp = '', secrets = [], fetchImpl, toolTimeoutMs, downloadLimitBytes, nodeVersion = process.versions.node,
 } = {}) {
   const cfg = readConfig(env, { defaultDownloadDir });
   const hidden = [cfg.token, ...secrets];
@@ -115,10 +119,17 @@ export function createCanvasServer({
   };
   const dates = makeDates(cfg.tz);
   const tokenWatch = createTokenWatch({ canvas, token: cfg.token, base: cfg.base, log: safeLog });
+  let aboutNode = oldNode(nodeVersion);
+  /** One heads-up at a time: the token first, because it stops everything. */
+  const notice = () => {
+    const now = tokenWatch.notice() || aboutNode;
+    if (now === aboutNode) aboutNode = null;
+    return now;
+  };
   const state = createStateStore(stateDir);
   const changeSetting = changeLogSetting(env);
   const changeLog = createChangeLog({ dir: stateDir, on: changeSetting.on });
-  const reg = createRegistry({ server: recorder, canvas, cfg, dates, elicitation, listCourses: () => shared.activeCourses(), notice: tokenWatch.notice, missingTokenHelp, log: safeLog, changeLog,
+  const reg = createRegistry({ server: recorder, canvas, cfg, dates, elicitation, listCourses: () => shared.activeCourses(), notice, missingTokenHelp, log: safeLog, changeLog,
     // For `doctor`, because apps throw the server's log away. Never the message: it can hold course names.
     onFailure: (f) => state.set('failures', [...(state.get('failures') || []), f].slice(-20)), ...(toolTimeoutMs ? { toolTimeoutMs } : {}) });
   const shared = createShared({ canvas, cfg, dates, fileLink, privateDirs: stateDir ? [stateDir] : [], ...(fetchImpl ? { fetchImpl } : {}), ...(downloadLimitBytes ? { downloadLimitBytes } : {}) });

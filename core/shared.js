@@ -219,6 +219,9 @@ export function localFileLink(abs, { name, mimeType, bytes } = {}) {
 // Apps on the same computer can open a folder too; a remote link (see the Remote Edition) can only serve files.
 localFileLink.folders = true;
 
+/** Whether the student still has something to do for a To Do item: handed in counts as done, unless the teacher asked for it again. */
+export const stillToDo = (i) => { const s = i.submissions || {}; return Boolean(s.redo_request) || !(s.submitted || s.excused || s.graded || i.planner_override?.marked_complete); };
+
 export function createShared({ canvas, cfg, dates, fileLink = localFileLink, fetchImpl = fetch, privateDirs = [], downloadLimitBytes = DOWNLOAD_LIMIT_BYTES }) {
   /** Refuse a file that holds keys, sign-ins or this server's own settings. Files saved to the download folder are fine. */
   function assertNotPrivate(abs) {
@@ -408,7 +411,7 @@ export function createShared({ canvas, cfg, dates, fileLink = localFileLink, fet
       course: i.context_name, course_id: i.course_id === undefined || i.course_id === null ? undefined : String(i.course_id),
       due_at: p.due_at || p.todo_date || undefined, points: p.points_possible ?? undefined, url: url || undefined,
       redo: Boolean(s.redo_request),
-      open: Boolean(s.redo_request) || !(s.submitted || s.excused || s.graded || i.planner_override?.marked_complete),
+      open: stillToDo(i),
       raw: i,
     };
   }

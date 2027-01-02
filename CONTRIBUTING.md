@@ -11,7 +11,7 @@ The tools are in `core/`. They're written in [canvas-lms-mcp-local](https://gith
 
 ## Running the tests
 
-You need Node.js 22 or newer for all of them (the server itself runs on 18).
+You need Node.js 22 or newer for all of them.
 
 ```sh
 npm ci

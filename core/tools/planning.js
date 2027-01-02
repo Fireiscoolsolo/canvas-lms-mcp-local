@@ -285,7 +285,7 @@ export default function register(ctx) {
       if (!c.syllabus_body) return ok({ course: c.name, note: 'No syllabus body. Check list_course_files for an uploaded PDF syllabus.' });
       const text = html2text(c.syllabus_body);
       const MONTH = 'Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
-      const DATE = new RegExp(`\\b(?:(?:${MONTH}|${MONTH.toUpperCase().replaceAll('(?:', '(?:')})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)\\b`, 'g');
+      const DATE = new RegExp(`\\b(?:(?:${MONTH}|${MONTH.toUpperCase()})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)\\b`, 'g');
       const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
       const dates = lines.flatMap((l) => (l.match(DATE) || []).map((date) => ({ date, line: l.slice(0, 200) }))).slice(0, 40);
       const weights = [...new Set(lines.flatMap((l) => l.split(/(?<=[.!?])\s+/)).filter((l) => /\b\d{1,3}\s?%/.test(l)))].slice(0, 25);

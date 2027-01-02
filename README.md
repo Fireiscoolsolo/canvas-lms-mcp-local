@@ -76,7 +76,7 @@ No web server, no ports, nothing to keep running. Your AI app starts the server 
 >
 > Windows may show "Windows protected your PC" because the app isn't code-signed yet. Click **More info**, then **Run anyway**. The Mac version is a beta and isn't signed by Apple yet: the first time you open it, click **Done**, then **Open Anyway** in **System Settings → Privacy & Security**.
 
-**You need:** a Canvas account that lets you make a token, and for every way but the Claude extension, [Node.js 18+](https://nodejs.org) (22+ to read PDFs).
+**You need:** a Canvas account that lets you make a token, and for every way but the Claude extension, [Node.js 22 or newer](https://nodejs.org).
 
 ### 1. Create a Canvas access token
 In Canvas, go to **Account → Settings → Approved Integrations → + New Access Token**. Canvas only shows the token once, so copy it right away. Canvas makes student tokens stop working after about a month and emails you a week before. Then make a new one and run `npx canvas-lms-mcp-local token`: it puts the new token in every app that has Canvas.

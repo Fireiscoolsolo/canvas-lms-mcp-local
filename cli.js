@@ -323,7 +323,7 @@ export async function remove(opts) {
 export function nodeAdvice(version) {
   const major = Number(version.split('.')[0]);
   if (major < 18) return `Node.js ${version} is too old`;
-  return major < 22 ? `Node.js ${version} works, but reading PDF files needs 22 or newer` : null;
+  return major < 22 ? `Node.js ${version} still works, but it gets no security fixes any more and can't read PDFs here. Install 22 or newer` : null;
 }
 
 const newer = (a, b) => { const [x, y] = [a, b].map((v) => v.split('.').map(Number)); const i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };

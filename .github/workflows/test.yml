@@ -23,7 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        node: [18, 20, 22, 24, 26]
+        node: [22, 24, 26]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -32,7 +32,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-
 
   docker:
     timeout-minutes: 10
@@ -84,7 +83,7 @@ jobs:
           done
           exit 1
 
-  audit:
+  extension:
     timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
@@ -96,21 +95,6 @@ jobs:
       - run: npm ci
       - name: The Claude Desktop extension builds
         run: npm run build-mcpb
-
-  coverage:
-    # Which lines no test runs, in the run's summary. There's no limit it has to reach.
-    timeout-minutes: 15
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: |
-          node --test --experimental-test-coverage --test-coverage-exclude='tests/**' --test-reporter=tap > coverage.txt || true
-          { echo '```'; sed -n '/start of coverage report/,/end of coverage report/p' coverage.txt | sed 's/^# //'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   update-files:
     # The app downloads what docs/setup-app/latest.json says, so every link and checksum in it is checked first.

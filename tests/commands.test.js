@@ -314,7 +314,7 @@ test('doctor starts the server the way the app does', async (t) => {
 
 test('doctor says which Node versions are fine', () => {
   assert.match(nodeAdvice('16.1.0'), /too old/);
-  assert.match(nodeAdvice('20.11.0'), /PDF/);
+  assert.match(nodeAdvice('20.11.0'), /no security fixes any more.*22/);
   assert.equal(nodeAdvice('22.3.0'), null);
   assert.equal(nodeAdvice('26.0.0'), null);
 });
