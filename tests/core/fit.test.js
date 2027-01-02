@@ -7,8 +7,7 @@ import { createCanvasServer } from '../../core/index.js';
 import { PROFILES } from '../../core/profiles.js';
 import { CanvasClient } from '../../core/canvas-client.js';
 import { createTokenWatch } from '../../core/token-watch.js';
-import * as network from '../../core/network.js';
-const trustSystemCertificates = (...a) => network.trustSystemCertificates(...a);
+import { trustSystemCertificates } from '../../core/network.js';
 
 const everyTool = (() => { const b = createCanvasServer({ env: {} }); return b.registry.map((t) => t.name); })();
 

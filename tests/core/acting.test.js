@@ -236,7 +236,7 @@ test('find_recipients keeps to its limit, and topic and assignment lists carry t
 });
 
 test('a thread Canvas is still preparing is read the slower way', async (t) => {
-  const s = await connect(t, { env: { CANVAS_MAX_RETRIES: '0' }, override: (m, p) => (p.endsWith('/view') ? { status: 503, body: {} }
+  const s = await connect(t, { override: (m, p) => (p.endsWith('/view') ? { status: 503, body: {} }
     : p.endsWith('/entries') ? { body: [{ id: '10', user_id: '6', user_name: 'Ana', message: 'First', created_at: '2026-01-01T00:00:00Z', recent_replies: [{ id: '11', user_id: '7', user_name: 'Ben', message: 'Second', created_at: '2026-01-02T00:00:00Z' }] }] } : undefined) });
   const r = text(await s.client.callTool({ name: 'get_full_topic_view', arguments: { course_id: '1', topic_id: '2' } }));
   assert.match(r, /First[\s\S]*Ben[\s\S]*Second/);

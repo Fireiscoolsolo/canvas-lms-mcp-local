@@ -56,13 +56,13 @@ test('the pages of a scan come back as pictures, whether gray, color or black an
 });
 
 test('a big page is made smaller, so three fit in one answer', () => {
-  const big = { width: 5000, height: 6000, channels: 1, data: Buffer.from(Array.from({ length: 5000 * 6000 }, (_, i) => (i % 5000 < 2500 ? 0 : 255))) };
+  const big = { width: 5000, height: 6000, data: Buffer.from(Array.from({ length: 5000 * 6000 }, (_, i) => (i % 5000 < 2500 ? 0 : 255))) };
   const png = grayPng(big);
   const seen = readPng(png);
   assert.ok(seen.width <= 1250, `${seen.width}`);
   assert.equal(seen.at(10, 10), 0);
   assert.equal(seen.at(seen.width - 10, 10), 255);
-  const noise = { width: 1200, height: 1600, channels: 1, data: Buffer.from(Array.from({ length: 1200 * 1600 }, () => Math.floor(Math.random() * 256))) };
+  const noise = { width: 1200, height: 1600, data: Buffer.from(Array.from({ length: 1200 * 1600 }, () => Math.floor(Math.random() * 256))) };
   assert.ok(grayPng(noise).length < 260000, 'even a noisy one');
 });
 

@@ -105,10 +105,9 @@ test('a part Canvas refuses is named, and its number is left out', async () => {
 });
 
 test('refused permission is not called a rejected token, whatever language the account uses', async (t) => {
-  const answers = {};
   const s = await connect(t, { override: (m, p) => (/^\/courses\/1$/.test(p) ? { status: 401, body: { status: 'unauthorized', errors: [{ message: 'el usuario no tiene permiso' }] } } : undefined) });
   const r = await s.client.callTool({ name: 'get_course', arguments: { course_id: '1' } });
-  assert.match(r.content[0].text, /isn't allowed/, String(answers));
+  assert.match(r.content[0].text, /isn't allowed/);
 });
 
 test('"what is new?" only moves its mark after a successful look without a date', async (t) => {

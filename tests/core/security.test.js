@@ -387,7 +387,7 @@ test('a link to a private file is refused too', async (t) => {
   const secret = path.join(dir, '.env');
   const innocent = path.join(dir, 'essay.txt');
   fs.writeFileSync(secret, 'pretend secret');
-  try { fs.symlinkSync(secret, innocent, 'file'); } catch { return; } // Windows needs a permission for file links
+  try { fs.symlinkSync(secret, innocent, 'file'); } catch { return t.skip('links are not allowed here'); } // Windows needs a permission for file links
   const r = await client.callTool({ name: 'upload_to_my_files', arguments: { file_path: innocent, confirm: true } });
   assert.equal(r.isError, true);
 });

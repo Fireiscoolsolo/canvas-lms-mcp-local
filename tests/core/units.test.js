@@ -128,7 +128,7 @@ test('.ics files follow the calendar format', () => {
 test('study blocks spread work before each deadline inside study hours', () => {
   assert.equal(estimateHours({ title: 'Midterm exam' }), 6);
   assert.equal(estimateHours({ type: 'quiz', title: 'Quiz 3' }), 1.5);
-  assert.equal(parseClock('7:30', 0), 450);
+  assert.equal(parseClock('7:30'), 450);
   const now = new Date(2026, 10, 2, 9, 0); // Mon Nov 2, 9am local
   const due = new Date(2026, 10, 5, 23, 59).toISOString(); // Thu night
   const busy = [{ start: new Date(2026, 10, 2, 16, 0).toISOString(), end: new Date(2026, 10, 2, 18, 0).toISOString() }];

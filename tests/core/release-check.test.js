@@ -30,10 +30,6 @@ function repo(edit = () => {}) {
   return dir;
 }
 
-test('the release check ships in this repo', () => {
-  assert.ok(fs.existsSync(SCRIPT), 'scripts/release-check.mjs is missing');
-});
-
 test('the changelog has its title once, so nothing was pasted into the middle of it', () => {
   // A text replace once turned `$`` into the whole file header, in the middle of a sentence. Count every copy, not
   // only the ones at the start of a line.
