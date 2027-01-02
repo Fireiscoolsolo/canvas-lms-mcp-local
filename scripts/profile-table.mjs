@@ -41,7 +41,7 @@ export function profileTable(rows = profileRows()) {
 const BLOCK = new RegExp(`(${START})[\\s\\S]*?(\\s*${END})`, 'g');
 
 /** Re-make every marked block in this repo. Returns the files that changed. */
-export function writeTables(root = ROOT, table = profileTable()) {
+function writeTables(root = ROOT, table = profileTable()) {
   const changed = [];
   for (const place of PLACES) {
     const file = path.join(root, place);
