@@ -163,6 +163,15 @@ function realPath(p) {
   }
 }
 
+/**
+ * Whether a path leads to another computer. Just looking at a file already talks to its computer, so this is asked
+ * before anything is opened. `own` are folders the student already uses: some schools keep home folders on a server.
+ */
+export function onAnotherComputer(p, own = []) {
+  const share = (x) => path.win32.parse(x || '').root.toLowerCase();
+  return /^\\\\/.test(p) && (/^\\\\[?.]\\/.test(p) || !own.some((o) => share(o) === share(p)));
+}
+
 /** Save without ever replacing another file: a different file gets " (1)" added, and the same bytes aren't saved twice. */
 function writeNew(folder, name, data) {
   const { name: stem, ext } = path.parse(name);
@@ -250,6 +259,9 @@ export function createShared({ canvas, cfg, dates, fileLink = localFileLink, fet
   /** A local file that may leave this computer, or a readable refusal. */
   function uploadable(filePath) {
     const abs = path.resolve(filePath);
+    if (onAnotherComputer(abs, [os.homedir(), process.env.HOMESHARE, cfg.downloadDir])) {
+      throw new CanvasError(`Refused: ${abs} isn't on this computer. Copy the file to this computer first, such as to your Documents folder, and use that copy. Nothing was sent.`, { code: 'BLOCKED' });
+    }
     try {
       fs.statSync(abs);
     } catch (e) {

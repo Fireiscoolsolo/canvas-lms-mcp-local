@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { connect, confirmed, tokenIn, sampleArgs, BASE } from './fake-canvas.js';
+import { onAnotherComputer } from '../../core/shared.js';
 
 const CANVAS_HOST = new URL(BASE).host;
 const text = (r) => (r.content || []).map((c) => c.text || '').join('\n');
@@ -420,6 +421,42 @@ test('private files are never uploaded, whichever tool asks', async () => {
       }
     }
   } finally {
+    await close();
+  }
+});
+
+test('only the computer your own folders are on counts as yours', () => {
+  const home = ['C:\\Users\\sam', undefined, ''];
+  for (const p of ['\\\\other\\share\\essay.docx', '\\\\other@SSL\\x\\essay.docx', '\\\\?\\UNC\\other\\share\\essay.docx', '\\\\.\\UNC\\other\\share\\essay.docx', '\\\\.\\pipe\\x', '\\\\?\\C:\\essay.docx']) {
+    assert.equal(onAnotherComputer(p, home), true, p);
+    assert.equal(onAnotherComputer(p, ['\\\\school\\homes$\\sam', '\\\\?\\UNC\\school\\homes$\\sam']), true, `${p}, from a home folder on the network`);
+  }
+  for (const p of ['C:\\Users\\sam\\essay.docx', 'H:\\essay.docx', '/Users/sam/essay.docx']) assert.equal(onAnotherComputer(p, home), false, p);
+  assert.equal(onAnotherComputer('\\\\School\\Homes$\\sam\\essay.docx', ['\\\\school\\homes$\\sam']), false, 'some schools keep home folders on a server');
+});
+
+test('a file on another computer is refused before anything is opened', { skip: process.platform !== 'win32' && 'only Windows has such paths' }, async () => {
+  const calls = [];
+  const { client, close } = await connect({ calls, override: uploadHandshake });
+  const real = Object.fromEntries(Object.entries(fs).filter(([n]) => /^(open|stat|lstat|access|exists|realpath|readFile|readdir|readlink|mkdir|writeFile|copyFile)(Sync)?$/.test(n)));
+  const touched = [];
+  for (const name of Object.keys(real)) {
+    fs[name] = Object.assign((p, ...rest) => { if (/127\.0\.0\.9|pipe/.test(String(p))) touched.push(`${name} ${p}`); return real[name](p, ...rest); }, real[name]);
+  }
+  try {
+    for (const where of ['\\\\127.0.0.9\\share', '//127.0.0.9/share', '/\\127.0.0.9/share', '\\\\?\\UNC\\127.0.0.9\\share', '\\\\.\\UNC\\127.0.0.9\\share', '\\\\.\\pipe']) {
+      for (const [name, args] of UPLOAD_TOOLS) {
+        const r = await client.callTool({ name, arguments: { ...args, file_path: `${where}\\essay.docx` } });
+        assert.equal(r.isError, true, `${name} ${where}`);
+        assert.match(text(r), /Copy the file to this computer first/, `${name} ${where}`);
+      }
+      const r = await client.callTool({ name: 'download_file', arguments: { file_id: '1', dest_dir: `${where}\\x` } });
+      assert.match(text(r), /download folder/, where);
+    }
+    assert.deepEqual(touched, [], 'it is not even looked at');
+    assert.ok(!calls.some((c) => c.method === 'POST'));
+  } finally {
+    Object.assign(fs, real);
     await close();
   }
 });

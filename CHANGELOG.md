@@ -38,6 +38,7 @@ All notable changes to `canvas-lms-mcp-local`. The tools are shared with the Rem
 - **The question before a change shows everything:** the whole message, every person, the group and the course. A question that fails, times out or is answered after Stop sends nothing.
 - Work Canvas wouldn't count is refused before anything is uploaded.
 - The token never shows up in an error. Files that hold this server's token or other sign-ins are never uploaded.
+- A file on another computer in the network isn't opened: copy it to this computer first. A home folder your school keeps on its server still works.
 - Ticking off a module item asks first, because the teacher can see it.
 - `cross-spawn` and `hono` are updated.
 - ChatGPT asks before every tool that isn't read-only.
