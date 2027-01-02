@@ -25,7 +25,7 @@ export default function register(ctx) {
       return `Not in the list, because they haven't started or need your answer: ${later.map((c) => `${c.name || `course ${c.id}`} (${why(c)})`).join(', ')}.`;
     },
   });
-  get({ name: 'get_course', group: B, path: (a) => `/courses/${a.course_id}`, schema: { course_id: COURSE }, params: () => ({ include: ['term', 'syllabus_body', 'public_description', 'total_scores'] }), fenceFields: ['syllabus_body', 'public_description'] });
+  get({ name: 'get_course', group: B, path: (a) => `/courses/${a.course_id}`, schema: { course_id: COURSE }, params: () => ({ include: ['term', 'syllabus_body', 'public_description', 'total_scores'] }) });
   tool({
     name: 'get_syllabus', group: B,
     schema: { course_id: COURSE },
@@ -37,10 +37,10 @@ export default function register(ctx) {
   });
   get({ name: 'get_course_settings', group: B, path: (a) => `/courses/${a.course_id}/settings`, schema: { course_id: COURSE } });
   get({ name: 'list_course_tabs', group: B, path: (a) => `/courses/${a.course_id}/tabs`, schema: { course_id: COURSE } });
-  get({ name: 'get_course_activity_stream', group: B, path: (a) => `/courses/${a.course_id}/activity_stream`, schema: { course_id: COURSE, limit: LIMIT }, paginate: true, max: 50, fields: STREAM_FIELDS, fenceFields: ['message', 'title'] });
+  get({ name: 'get_course_activity_stream', group: B, path: (a) => `/courses/${a.course_id}/activity_stream`, schema: { course_id: COURSE, limit: LIMIT }, paginate: true, max: 50, fields: STREAM_FIELDS, fenceFields: ['title'] });
   get({ name: 'list_sections', group: B, path: (a) => `/courses/${a.course_id}/sections`, schema: { course_id: COURSE }, paginate: true });
-  get({ name: 'list_course_users', group: B, comments: true, path: (a) => `/courses/${a.course_id}/users`, schema: { course_id: COURSE, enrollment_type: z.array(z.string()).optional().describe('student, teacher, ta, observer, designer'), search_term: z.string().optional(), limit: LIMIT }, params: (a) => ({ enrollment_type: a.enrollment_type, search_term: a.search_term, include: ['enrollments', 'avatar_url'] }), paginate: true, max: 100 });
-  get({ name: 'get_user_in_course', group: B, comments: true, path: (a) => `/courses/${a.course_id}/users/${a.user_id || 'self'}`, schema: { course_id: COURSE, user_id: z.string().optional().describe("Defaults to 'self'") }, params: () => ({ include: ['enrollments', 'bio'] }) });
+  get({ name: 'list_course_users', group: B, path: (a) => `/courses/${a.course_id}/users`, schema: { course_id: COURSE, enrollment_type: z.array(z.string()).optional().describe('student, teacher, ta, observer, designer'), search_term: z.string().optional(), limit: LIMIT }, params: (a) => ({ enrollment_type: a.enrollment_type, search_term: a.search_term, include: ['enrollments', 'avatar_url'] }), paginate: true, max: 100 });
+  get({ name: 'get_user_in_course', group: B, path: (a) => `/courses/${a.course_id}/users/${a.user_id || 'self'}`, schema: { course_id: COURSE, user_id: z.string().optional().describe("Defaults to 'self'") }, params: () => ({ include: ['enrollments', 'bio'] }) });
   get({ name: 'get_course_permissions', group: B, path: (a) => `/courses/${a.course_id}/permissions`, schema: { course_id: COURSE } });
   get({ name: 'list_course_nicknames', group: B, path: '/users/self/course_nicknames', paginate: true });
   tool({ name: 'set_course_nickname', group: B, write: true, schema: { course_id: COURSE, nickname: z.string() }, handler: async (a) => ok(await canvas.put(`/users/self/course_nicknames/${a.course_id}`, { nickname: a.nickname })) });

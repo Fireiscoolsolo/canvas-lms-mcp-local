@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { readConfig } from './config.js';
 import { CanvasClient, CanvasError, sleep } from './canvas-client.js';
 import { applyNetworkSettings } from './network.js';
-import { html2text, textToHtml, fence, applyFence, fenceComments, fenceProse, hasFenceMarkers, redact } from './text.js';
+import { html2text, textToHtml, fence, fenceProse, hasFenceMarkers, redact } from './text.js';
 import { ok, fail, pick, omitEmpty, iso, daysFromNow, addDays, makeDates, addLocalDates } from './format.js';
 import { createRegistry } from './registry.js';
 import { createShared, FIELDS, localFileLink } from './shared.js';
@@ -143,8 +143,10 @@ export function createCanvasServer({
   const ctx = {
     ...reg, ...shared, ...FIELDS,
     canvas, cfg, state, tokenWatch, changeLog, z, CanvasError,
-    ok, fail, pick, omitEmpty, iso, daysFromNow, sleep, addLocalDates,
-    fence, html2text, textToHtml, applyFence, fenceComments, fenceProse, assertClean,
+    // Every tool answers through this, so text other people wrote is marked whichever tool it comes from.
+    ok: (data, note, { structured, links } = {}) => ok(fenceProse(data), note, { structured: fenceProse(structured), links }),
+    fail, pick, omitEmpty, iso, daysFromNow, sleep, addLocalDates,
+    fence, html2text, textToHtml, fenceProse, assertClean,
     localize: dates.localize, friendly: dates.friendly, relativeDue: dates.relativeDue, dayKey: dates.dayKey, dayLabel: dates.dayLabel, dayRange: dates.dayRange, addDays,
     TOKEN: cfg.token, BASE: cfg.base, API: cfg.api, ALLOW_WRITES: cfg.allowWrites, PROFILE: cfg.profile, TZ: cfg.tz,
     CACHE_TTL: cfg.cacheTtl, DOWNLOAD_DIR: cfg.downloadDir, SERVER_NAME, SERVER_VERSION: version,

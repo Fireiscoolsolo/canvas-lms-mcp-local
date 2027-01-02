@@ -53,7 +53,7 @@ export default function register(ctx) {
   });
 
   get({ name: 'list_my_enrollments', group: A, path: '/users/self/enrollments', params: (a) => ({ state: a.state || ['active', 'invited'], type: a.type }), schema: { state: z.array(z.string()).optional().describe('active, invited, completed, inactive'), type: z.array(z.string()).optional(), limit: LIMIT }, paginate: true });
-  get({ name: 'get_activity_stream', group: A, path: '/users/self/activity_stream', schema: { limit: LIMIT, only_active_courses: z.boolean().optional() }, params: (a) => ({ only_active_courses: a.only_active_courses ?? true }), paginate: true, max: 50, fields: STREAM_FIELDS, fenceFields: ['message', 'title'] });
+  get({ name: 'get_activity_stream', group: A, path: '/users/self/activity_stream', schema: { limit: LIMIT, only_active_courses: z.boolean().optional() }, params: (a) => ({ only_active_courses: a.only_active_courses ?? true }), paginate: true, max: 50, fields: STREAM_FIELDS, fenceFields: ['title'] });
   get({ name: 'get_activity_stream_summary', group: A, path: '/users/self/activity_stream/summary' });
   get({ name: 'list_todo', group: A, path: '/users/self/todo', paginate: true, max: 100 });
   get({ name: 'get_todo_count', group: A, path: '/users/self/todo_item_count' });

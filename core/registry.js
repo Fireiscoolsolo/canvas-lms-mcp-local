@@ -6,7 +6,7 @@ import { ElicitResultSchema } from '@modelcontextprotocol/sdk/types.js';
 import { TOOL_DOCS, documentParams, titleFor } from './tool-docs.js';
 import { CanvasError, callContext, checkStopped, hideAddresses } from './canvas-client.js';
 import { ok, fail, pick, omitEmpty, addLocalDates, pageOf, capText, trimToFit, DEFAULT_PAGE_SIZE } from './format.js';
-import { applyFence, fenceComments, fenceProse, findByName } from './text.js';
+import { applyFence, fenceProse, findByName, unfence } from './text.js';
 import { profileById, profileChoices } from './profiles.js';
 
 /** The curated subset served when CANVAS_PROFILE=core. The list itself lives in core/profiles.js. */
@@ -61,7 +61,7 @@ export function confirmMessage(name, preview) {
     if (k === 'action' || v === null || v === undefined || v === '') continue;
     const shown = Array.isArray(v)
       ? v.map((x) => (x && typeof x === 'object' ? x.resolved_name || x.name || x.title || JSON.stringify(x) : x)).join(', ')
-      : typeof v === 'object' ? Object.entries(v).filter(([, x]) => x !== null && x !== undefined && x !== '').map(([n, x]) => `${n.replace(/_/g, ' ')} ${typeof x === 'object' ? JSON.stringify(x) : x}`).join(', ') : String(v);
+      : typeof v === 'object' ? Object.entries(v).filter(([, x]) => x !== null && x !== undefined && x !== '').map(([n, x]) => `${n.replace(/_/g, ' ')} ${typeof x === 'object' ? JSON.stringify(x) : x}`).join(', ') : unfence(String(v));
     if (shown) lines.push(`${k.replace(/_/g, ' ')}: ${shorten(shown)}`);
   }
   return lines.join('\n');
@@ -234,6 +234,8 @@ export function createRegistry({ server, canvas, cfg, dates, elicitation = true,
     const { confirm: _confirm, confirm_token: token, ...request } = args;
     if (token) canvas.cache.clear(); // the check below must see Canvas as it is now
     const details = { ...(track.course ? { course: track.course } : {}), ...((typeof showPreview === 'function' ? await showPreview(request, io) : null) || request) };
+    const sent = JSON.stringify(request);
+    const shown = fenceProse(details, name.replace(/_/g, ' '), (v) => sent.includes(JSON.stringify(v))); // for the AI: what it wrote itself stays as it is
     const run = async () => {
       checkStopped(extra?.signal); // a yes that arrives after the call was stopped must not send anything
       return finish(await handler({ ...request, confirm: true }, io));
@@ -241,15 +243,15 @@ export function createRegistry({ server, canvas, cfg, dates, elicitation = true,
     const answer = await askToConfirm(name, details, extra);
     if (answer !== 'unsupported') track.confirmed_by = 'asked in the app';
     if (answer === 'accept') return run();
-    if (answer === 'unanswered') { track.outcome = 'cancelled'; return ok(details, 'No answer came back from the question in the app, so nothing was sent to Canvas. Tell the user, and only try again if they ask for it.'); }
-    if (answer === 'decline') { track.outcome = 'cancelled'; return ok(details, 'Cancelled. Nothing was sent to Canvas.'); }
+    if (answer === 'unanswered') { track.outcome = 'cancelled'; return ok(shown, 'No answer came back from the question in the app, so nothing was sent to Canvas. Tell the user, and only try again if they ask for it.'); }
+    if (answer === 'decline') { track.outcome = 'cancelled'; return ok(shown, 'Cancelled. Nothing was sent to Canvas.'); }
     track.confirmed_by = 'preview and one-time token';
     const key = `${name}:${digest(request).toString('hex')}`;
     const state = digest(pick(details, TARGET_STATE)).toString('hex');
     const outcome = args.confirm === true && token ? redeem(key, token, state) : 'preview';
     if (outcome === 'ok') return run();
     track.outcome = outcome === 'preview' ? 'preview' : 'refused';
-    return ok(details, `${HEADINGS[outcome]}\nShow these details to the user and ask whether to go ahead. If they say yes, call ${name} again with the same arguments, confirm=true and confirm_token="${issueToken(key, state)}". It works once, for exactly this request, for ${TOKEN_MINUTES} minutes.`);
+    return ok(shown, `${HEADINGS[outcome]}\nShow these details to the user and ask whether to go ahead. If they say yes, call ${name} again with the same arguments, confirm=true and confirm_token="${issueToken(key, state)}". It works once, for exactly this request, for ${TOKEN_MINUTES} minutes.`);
   }
 
   function addAbove(result, line) {
@@ -390,9 +392,9 @@ export function createRegistry({ server, canvas, cfg, dates, elicitation = true,
 
   /**
    * Shorthand for a plain GET tool. Paginated tools show one page at a time (limit items, default 50) and say when
-   * there is more. also(args) can add a sentence above the list, and instead(args) => { rows, note } answers when Canvas refuses the list. map(row) trims or adds to a record before the fields are picked. Text other people wrote (fenceFields, comments) is fenced; timestamps get readable companions.
+   * there is more. also(args) can add a sentence above the list, and instead(args) => { rows, note } answers when Canvas refuses the list. map(row) trims or adds to a record before the fields are picked. Text other people wrote is fenced, and so are the titles named in fenceFields; timestamps get readable companions.
    */
-  function get({ name, description, path: pathFn, schema = {}, params, paginate = false, max = 200, fields, map, fenceFields, comments = false, ttl, group, also, instead }) {
+  function get({ name, description, path: pathFn, schema = {}, params, paginate = false, max = 200, fields, map, fenceFields, ttl, group, also, instead }) {
     const shape = paginate ? { ...schema, limit: schema.limit || LIMIT, page: PAGE } : schema;
     tool({
       name, description, schema: shape, group,
@@ -420,7 +422,6 @@ export function createRegistry({ server, canvas, cfg, dates, elicitation = true,
         if (map) data = Array.isArray(data) ? data.map(map) : map(data);
         if (fields) data = pick(data, fields);
         if (fenceFields) data = applyFence(data, fenceFields, name);
-        if (comments) data = fenceComments(data, `${name.replace(/_/g, ' ')}`);
         // Everything here came straight from Canvas, so any prose left at any depth is someone else's text.
         data = fenceProse(data, name.replace(/_/g, ' '));
         return ok(omitEmpty(addLocalDates(data, dates.friendly)), note);

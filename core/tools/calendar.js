@@ -18,7 +18,7 @@ export default function register(ctx) {
       return ok(addLocalDates(shown, friendly), rows.length > shown.length ? `Showing the first ${shown.length} of ${rows.length}. Use a shorter date range or a larger limit for the rest.` : null);
     },
   });
-  get({ name: 'get_calendar_event', group: I, path: (a) => `/calendar_events/${a.event_id}`, schema: { event_id: ID }, fenceFields: ['description'] });
+  get({ name: 'get_calendar_event', group: I, path: (a) => `/calendar_events/${a.event_id}`, schema: { event_id: ID } });
   tool({ name: 'create_personal_event', group: I, write: true, schema: { title: z.string(), start_at: z.string().describe('ISO 8601'), end_at: z.string().optional(), description: z.string().optional(), location_name: z.string().optional(), all_day: z.boolean().optional().describe('true for an event without a time.'), repeat: z.string().optional().describe('To repeat it, a calendar rule with an end, e.g. "FREQ=WEEKLY;BYDAY=TU;UNTIL=20270501T000000Z" or "FREQ=DAILY;COUNT=5".') },
     handler: async (a) => {
       if (a.repeat && !/;?(UNTIL|COUNT)=/i.test(a.repeat)) throw new CanvasError('Canvas needs an end for a repeating event: add UNTIL=... or COUNT=... to the rule. Nothing was created.');

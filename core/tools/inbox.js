@@ -6,7 +6,7 @@ export default function register(ctx) {
 
   const H = 'inbox';
 
-  get({ name: 'list_conversations', group: H, comments: true, path: '/conversations', schema: { scope: z.enum(['inbox', 'unread', 'starred', 'archived', 'sent']).optional(), filter: z.array(z.string()).optional().describe('e.g. course_123'), limit: LIMIT }, params: (a) => ({ scope: a.scope || 'inbox', filter: a.filter, include_all_conversation_ids: false }), paginate: true, max: 50, fields: ['id', 'subject', 'workflow_state', 'last_message_at', 'message_count', 'subscribed', 'starred', 'participants', 'context_name', 'last_message'] });
+  get({ name: 'list_conversations', group: H, path: '/conversations', schema: { scope: z.enum(['inbox', 'unread', 'starred', 'archived', 'sent']).optional(), filter: z.array(z.string()).optional().describe('e.g. course_123'), limit: LIMIT }, params: (a) => ({ scope: a.scope || 'inbox', filter: a.filter, include_all_conversation_ids: false }), paginate: true, max: 50, fields: ['id', 'subject', 'workflow_state', 'last_message_at', 'message_count', 'subscribed', 'starred', 'participants', 'context_name', 'last_message'] });
 
   tool({
     name: 'get_conversation', group: H,

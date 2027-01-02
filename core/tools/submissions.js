@@ -9,7 +9,7 @@ export default function register(ctx) {
 
   const D = 'submissions';
 
-  get({ name: 'get_my_submission', group: D, comments: true, path: (a) => `/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/self`, schema: { course_id: COURSE, assignment_id: ID }, params: () => ({ include: ['submission_comments', 'rubric_assessment', 'assignment', 'submission_html_comments', 'full_rubric_assessment'] }), fields: [...SUB_FIELDS, 'submission_comments', 'body'], fenceFields: ['body'] });
+  get({ name: 'get_my_submission', group: D, path: (a) => `/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/self`, schema: { course_id: COURSE, assignment_id: ID }, params: () => ({ include: ['submission_comments', 'rubric_assessment', 'assignment', 'submission_html_comments', 'full_rubric_assessment'] }), fields: [...SUB_FIELDS, 'submission_comments', 'body'] });
   tool({
     name: 'list_my_submissions', group: D,
     schema: { course_id: COURSE, limit: LIMIT },
@@ -22,10 +22,10 @@ export default function register(ctx) {
     },
   });
   get({ name: 'get_submission_summary', group: D, path: (a) => `/courses/${a.course_id}/assignments/${a.assignment_id}/submission_summary`, schema: { course_id: COURSE, assignment_id: ID } });
-  get({ name: 'get_submission_history', group: D, comments: true, path: (a) => `/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/self`, schema: { course_id: COURSE, assignment_id: ID }, params: () => ({ include: ['submission_history'] }), fields: ['id', 'attempt', 'submission_history'] });
+  get({ name: 'get_submission_history', group: D, path: (a) => `/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/self`, schema: { course_id: COURSE, assignment_id: ID }, params: () => ({ include: ['submission_history'] }), fields: ['id', 'attempt', 'submission_history'] });
   get({ name: 'list_submission_attachments', group: D, path: (a) => `/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/self`, schema: { course_id: COURSE, assignment_id: ID }, fields: ['id', 'attempt', 'attachments'] });
   get({ name: 'get_originality_report', group: D, path: (a) => `/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/self`, schema: { course_id: COURSE, assignment_id: ID }, fields: ['id', 'has_originality_report', 'turnitin_data', 'vericite_data'] });
-  get({ name: 'get_rubric_assessment', group: D, comments: true, path: (a) => `/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/self`, schema: { course_id: COURSE, assignment_id: ID }, params: () => ({ include: ['full_rubric_assessment', 'rubric_assessment'] }), fields: ['id', 'score', 'grade', 'rubric_assessment', 'full_rubric_assessment'] });
+  get({ name: 'get_rubric_assessment', group: D, path: (a) => `/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/self`, schema: { course_id: COURSE, assignment_id: ID }, params: () => ({ include: ['full_rubric_assessment', 'rubric_assessment'] }), fields: ['id', 'score', 'grade', 'rubric_assessment', 'full_rubric_assessment'] });
 
   tool({
     name: 'list_submission_comments', group: D,

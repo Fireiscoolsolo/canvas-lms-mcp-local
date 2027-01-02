@@ -13,7 +13,7 @@ export default function register(ctx) {
     params: (a) => ({ bucket: a.bucket, search_term: a.search_term, include: ['submission', 'score_statistics'], order_by: 'due_at' }),
     paginate: true, max: 200, fields: ASSIGN_FIELDS, map: (r) => ({ ...r, submission: r.submission ? pick(r.submission, [...SUB_FIELDS.filter((f) => !['attachments', 'rubric_assessment', 'preview_url'].includes(f)), 'redo_request']) : undefined }),
   });
-  get({ name: 'get_assignment', group: C, path: (a) => `/courses/${a.course_id}/assignments/${a.assignment_id}`, schema: { course_id: COURSE, assignment_id: ID }, params: () => ({ include: ['submission', 'score_statistics', 'overrides', 'all_dates'] }), fenceFields: ['description'] });
+  get({ name: 'get_assignment', group: C, path: (a) => `/courses/${a.course_id}/assignments/${a.assignment_id}`, schema: { course_id: COURSE, assignment_id: ID }, params: () => ({ include: ['submission', 'score_statistics', 'overrides', 'all_dates'] }) });
   get({ name: 'list_assignment_groups', group: C, path: (a) => `/courses/${a.course_id}/assignment_groups`, schema: { course_id: COURSE, include_assignments: z.boolean().optional() }, params: (a) => ({ include: a.include_assignments ? ['assignments', 'submission'] : [] }), paginate: true });
   get({ name: 'get_assignment_group', group: C, path: (a) => `/courses/${a.course_id}/assignment_groups/${a.group_id}`, schema: { course_id: COURSE, group_id: ID }, params: () => ({ include: ['assignments'] }) });
   get({ name: 'list_assignment_overrides', group: C, path: (a) => `/courses/${a.course_id}/assignments/${a.assignment_id}/overrides`, schema: { course_id: COURSE, assignment_id: ID }, paginate: true });

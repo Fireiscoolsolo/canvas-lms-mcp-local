@@ -35,6 +35,7 @@ All notable changes to `canvas-lms-mcp-local`. The tools are shared with the Rem
 - The server ends when the app closes. A read Canvas never answers doesn't hold up the others.
 
 ### Security
+- **Text other people wrote is marked for the AI in every answer,** also in previews, after a change and in `raw_canvas_request`.
 - **The question before a change shows everything:** the whole message, every person, the group and the course. A question that fails, times out or is answered after Stop sends nothing.
 - Work Canvas wouldn't count is refused before anything is uploaded.
 - The token never shows up in an error. Files that hold a Canvas token or other sign-ins are never uploaded, whatever they are called.

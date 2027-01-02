@@ -1,5 +1,6 @@
 // Meta. Registered by core/index.js; ctx carries the shared client, helpers and config.
 import { z } from 'zod';
+import { ok as plainOk } from '../format.js';
 import { PROFILES, profileIncludes } from '../profiles.js';
 
 // What students say, and the words the tools use for it.
@@ -84,7 +85,7 @@ export default function register(ctx) {
       // Only a real search lists what is switched off: a list of everything would be mostly tools that aren't there.
       const off = q || a.group ? rankTools(leftOut.filter(inGroup), q) : [];
       const shown = a.group ? rows : q ? rows.slice(0, 15) : [];
-      return ok({
+      return plainOk({ // only this server's own texts, nothing from Canvas
         total_registered: registry.length, matches: rows.length,
         profile: { id: PROFILE, number: cfg.profileNumber, title: cfg.profileTitle },
         groups: q || a.group ? undefined : [...new Set(registry.map((t) => t.group))].map((g) => ({ group: g, tools: registry.filter((t) => t.group === g).length })),

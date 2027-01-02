@@ -205,20 +205,23 @@ export function isFenced(text) {
   return !hasFenceMarkers(text.slice(text.indexOf('\n') + 1, text.length - FENCE_CLOSE.length - 1));
 }
 
+/** The text inside a fence, for showing it to the student. Any other text stays as it is. */
+export const unfence = (text) => (isFenced(text) ? text.slice(text.indexOf('\n') + 1, text.length - FENCE_CLOSE.length - 1) : text);
+
 // Fields where Canvas returns longer text that teachers, classmates and other users wrote.
-export const PROSE_FIELDS = new Set(['message', 'body', 'description', 'long_description', 'details', 'content', 'webvtt_content', 'syllabus_body', 'question_text', 'item_body', 'comment', 'comments', 'comments_html', 'last_message', 'bio', 'public_description']);
+export const PROSE_FIELDS = new Set(['message', 'body', 'description', 'long_description', 'details', 'content', 'webvtt_content', 'syllabus_body', 'question_text', 'correct_comments', 'incorrect_comments', 'neutral_comments', 'item_body', 'comment', 'comments', 'comments_html', 'last_message', 'bio', 'public_description']);
 
 /**
  * Fence every prose field at any depth of data that came straight from Canvas. Names and titles stay as they are:
- * they are short, and fencing every one would bury the results. Returns a copy.
+ * they are short, and fencing every one would bury the results. Text `isOwn` says yes to is left alone. Returns a copy.
  */
-export function fenceProse(data, source = 'canvas') {
-  if (Array.isArray(data)) return data.map((d) => fenceProse(d, source));
+export function fenceProse(data, source = 'canvas', isOwn = () => false) {
+  if (Array.isArray(data)) return data.map((d) => fenceProse(d, source, isOwn));
   if (!data || typeof data !== 'object') return data;
   const out = {};
   for (const [k, v] of Object.entries(data)) {
-    if (PROSE_FIELDS.has(k) && typeof v === 'string' && v && !isFenced(v)) out[k] = fence(html2text(v), source);
-    else out[k] = v && typeof v === 'object' ? fenceProse(v, source) : v;
+    if (PROSE_FIELDS.has(k) && typeof v === 'string' && v && !isFenced(v) && !isOwn(v)) out[k] = fence(html2text(v), k === 'comment' && data.author_name ? `comment by ${data.author_name}` : source);
+    else out[k] = v && typeof v === 'object' ? fenceProse(v, source, isOwn) : v;
   }
   return out;
 }
@@ -232,27 +235,6 @@ export function applyFence(data, fields, source) {
     return c;
   };
   return Array.isArray(data) ? data.map(one) : one(data);
-}
-
-/**
- * Fence comments other people wrote that sit deeper inside a submission or rubric assessment: submission comments,
- * rubric criterion comments, the last message of a conversation and profile bios. Returns a copy.
- */
-export function fenceComments(data, source = 'comment') {
-  if (Array.isArray(data)) return data.map((d) => fenceComments(d, source));
-  if (!data || typeof data !== 'object') return data;
-  const out = {};
-  for (const [k, v] of Object.entries(data)) {
-    if (k === 'submission_comments' && Array.isArray(v)) {
-      out[k] = v.map((c) => (c && typeof c.comment === 'string' && !isFenced(c.comment)
-        ? { ...c, comment: fence(html2text(c.comment), `comment by ${c.author_name || 'someone'}`) } : c));
-    } else if ((k === 'comments' || k === 'comments_html' || k === 'last_message' || k === 'bio') && typeof v === 'string' && v && !isFenced(v)) {
-      out[k] = fence(html2text(v), source);
-    } else {
-      out[k] = v && typeof v === 'object' ? fenceComments(v, source) : v;
-    }
-  }
-  return out;
 }
 
 /** True when text still has fence markers in it, which means quoted Canvas content was passed through unfiltered. */

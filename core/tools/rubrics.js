@@ -8,7 +8,7 @@ export default function register(ctx) {
 
   get({ name: 'list_rubrics', group: L, path: (a) => `/courses/${a.course_id}/rubrics`, schema: { course_id: COURSE }, paginate: true, fields: ['id', 'title', 'points_possible', 'free_form_criterion_comments'] });
   get({ name: 'get_rubric', group: L, path: (a) => `/courses/${a.course_id}/rubrics/${a.rubric_id}`, schema: { course_id: COURSE, rubric_id: ID }, params: () => ({ include: ['assessments', 'associations'], style: 'full' }) });
-  get({ name: 'get_my_rubric_assessment', group: L, comments: true, path: (a) => `/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/self`, schema: { course_id: COURSE, assignment_id: ID }, params: () => ({ include: ['full_rubric_assessment'] }), fields: ['id', 'score', 'grade', 'full_rubric_assessment'] });
+  get({ name: 'get_my_rubric_assessment', group: L, path: (a) => `/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/self`, schema: { course_id: COURSE, assignment_id: ID }, params: () => ({ include: ['full_rubric_assessment'] }), fields: ['id', 'score', 'grade', 'full_rubric_assessment'] });
 
   tool({
     name: 'list_my_peer_reviews', group: L,
@@ -35,7 +35,7 @@ export default function register(ctx) {
     },
   });
 
-  get({ name: 'get_peer_review_assignment', group: L, comments: true, path: (a) => `/courses/${a.course_id}/assignments/${a.assignment_id}/peer_reviews`, schema: { course_id: COURSE, assignment_id: ID }, params: () => ({ include: ['user', 'submission_comments'] }) });
+  get({ name: 'get_peer_review_assignment', group: L, path: (a) => `/courses/${a.course_id}/assignments/${a.assignment_id}/peer_reviews`, schema: { course_id: COURSE, assignment_id: ID }, params: () => ({ include: ['user', 'submission_comments'] }) });
   /**
    * Where the rubric scores of a peer review go. Canvas takes scores sent along with the comment from teachers only.
    * Throws before anything is sent when a student can't see that place, so a review never goes out by half.

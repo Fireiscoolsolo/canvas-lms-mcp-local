@@ -7,7 +7,7 @@ export default function register(ctx) {
   const G = 'discussions';
 
   get({ name: 'list_topics', group: G, path: (a) => `/courses/${a.course_id}/discussion_topics`, schema: { course_id: COURSE, only_announcements: z.boolean().optional(), search_term: z.string().optional(), limit: LIMIT }, params: (a) => ({ only_announcements: a.only_announcements, search_term: a.search_term, order_by: 'recent_activity' }), map: (t) => ({ ...t, due_at: t.assignment?.due_at, points_possible: t.assignment?.points_possible }), paginate: true, fields: TOPIC_FIELDS });
-  get({ name: 'get_topic', group: G, path: (a) => `/courses/${a.course_id}/discussion_topics/${a.topic_id}`, schema: { course_id: COURSE, topic_id: ID }, fenceFields: ['message'] });
+  get({ name: 'get_topic', group: G, path: (a) => `/courses/${a.course_id}/discussion_topics/${a.topic_id}`, schema: { course_id: COURSE, topic_id: ID } });
 
   /**
    * Where a topic's posts are. In a group discussion the course's topic is only a cover: each group has its own copy, and
@@ -60,7 +60,7 @@ export default function register(ctx) {
       const kept = new Map(newest.map((e) => [String(e.id), omitEmpty({
         id: e.id, author: name(e), yours: String(e.user_id) === mine || undefined, created_at: e.created_at, created_local: localize(e.created_at),
         deleted: e.deleted || undefined, rating_sum: e.rating_sum || undefined,
-        message: e.deleted ? '[deleted]' : fence(html2text(e.message), `discussion post by ${name(e) || 'participant'}`),
+        message: e.deleted ? undefined : fence(html2text(e.message), `discussion post by ${name(e) || 'participant'}`),
       })]));
       const entries = [];
       for (const e of all) {
@@ -83,15 +83,16 @@ export default function register(ctx) {
     },
   });
 
-  get({ name: 'list_entries', group: G, path: (a) => `/courses/${a.course_id}/discussion_topics/${a.topic_id}/entries`, schema: { course_id: COURSE, topic_id: ID, limit: LIMIT }, paginate: true, max: 100, fenceFields: ['message'] });
-  get({ name: 'list_entry_replies', group: G, path: (a) => `/courses/${a.course_id}/discussion_topics/${a.topic_id}/entries/${a.entry_id}/replies`, schema: { course_id: COURSE, topic_id: ID, entry_id: ID, limit: LIMIT }, paginate: true, fenceFields: ['message'] });
+  get({ name: 'list_entries', group: G, path: (a) => `/courses/${a.course_id}/discussion_topics/${a.topic_id}/entries`, schema: { course_id: COURSE, topic_id: ID, limit: LIMIT }, paginate: true, max: 100 });
+  get({ name: 'list_entry_replies', group: G, path: (a) => `/courses/${a.course_id}/discussion_topics/${a.topic_id}/entries/${a.entry_id}/replies`, schema: { course_id: COURSE, topic_id: ID, entry_id: ID, limit: LIMIT }, paginate: true });
 
   /** One post in a thread as the approval should show it: who wrote it and how it begins. */
   const quoted = async (path, id) => {
     const [e] = await canvas.get(`${path}/entry_list`, { ids: [id] }, { ttl: 0 }).catch(() => []) || [];
     if (!e) return { text: `post ${id} (Canvas didn't show it)` };
     const text = html2text(e.message);
-    return { author: e.user_name || e.user?.display_name, text: text.length > 300 ? `${text.slice(0, 300)}…` : text, updated_at: e.updated_at };
+    const author = e.user_name || e.user?.display_name;
+    return { author, text: fence(text.length > 300 ? `${text.slice(0, 300)}…` : text, `discussion post by ${author || 'participant'}`), updated_at: e.updated_at };
   };
 
   const postEntry = async (a) => { assertClean(a.message, 'discussion post'); const { path } = await whereItLives(a); const r = await canvas.post(`${path}/entries`, { message: textToHtml(a.message) }); return ok(pick(r, ['id', 'created_at', 'message']), 'Posted.'); };

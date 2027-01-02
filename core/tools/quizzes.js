@@ -9,11 +9,11 @@ export default function register(ctx) {
   const F = 'quizzes';
 
   get({ name: 'list_quizzes', group: F, path: (a) => `/courses/${a.course_id}/quizzes`, schema: { course_id: COURSE, search_term: z.string().optional(), limit: LIMIT }, params: (a) => ({ search_term: a.search_term }), paginate: true, fields: ['id', 'title', 'quiz_type', 'due_at', 'lock_at', 'unlock_at', 'time_limit', 'allowed_attempts', 'points_possible', 'question_count', 'published', 'html_url', 'shuffle_answers', 'hide_results', 'one_question_at_a_time', 'cant_go_back'] });
-  get({ name: 'get_quiz', group: F, path: (a) => `/courses/${a.course_id}/quizzes/${a.quiz_id}`, schema: { course_id: COURSE, quiz_id: ID }, fenceFields: ['description'] });
+  get({ name: 'get_quiz', group: F, path: (a) => `/courses/${a.course_id}/quizzes/${a.quiz_id}`, schema: { course_id: COURSE, quiz_id: ID } });
   get({ name: 'get_my_quiz_submission', group: F, path: (a) => `/courses/${a.course_id}/quizzes/${a.quiz_id}/submission`, schema: { course_id: COURSE, quiz_id: ID }, params: () => ({ include: ['submission', 'quiz', 'user'] }) });
   get({ name: 'list_my_quiz_submissions', group: F, path: (a) => `/courses/${a.course_id}/quizzes/${a.quiz_id}/submissions`, schema: { course_id: COURSE, quiz_id: ID }, params: () => ({ include: ['submission', 'quiz'] }) });
   get({ name: 'get_quiz_submission_time', group: F, path: (a) => `/courses/${a.course_id}/quizzes/${a.quiz_id}/submissions/${a.submission_id}/time`, schema: { course_id: COURSE, quiz_id: ID, submission_id: ID } });
-  get({ name: 'list_quiz_questions', group: F, path: (a) => `/courses/${a.course_id}/quizzes/${a.quiz_id}/questions`, schema: { course_id: COURSE, quiz_id: ID, quiz_submission_id: z.string().optional() }, params: (a) => ({ quiz_submission_id: a.quiz_submission_id }), paginate: true, fenceFields: ['question_text', 'correct_comments', 'incorrect_comments', 'neutral_comments'] });
+  get({ name: 'list_quiz_questions', group: F, path: (a) => `/courses/${a.course_id}/quizzes/${a.quiz_id}/questions`, schema: { course_id: COURSE, quiz_id: ID, quiz_submission_id: z.string().optional() }, params: (a) => ({ quiz_submission_id: a.quiz_submission_id }), paginate: true });
   tool({
     name: 'get_quiz_extensions', group: F,
     schema: { course_id: COURSE, quiz_id: ID },
@@ -44,7 +44,7 @@ export default function register(ctx) {
       return ok(addLocalDates(pick(all.filter((x) => x.is_quiz_lti_assignment), ASSIGN_FIELDS), friendly));
     },
   });
-  get({ name: 'get_new_quiz', group: F, path: (a) => `/courses/${a.course_id}/assignments/${a.quiz_id}`, schema: { course_id: COURSE, quiz_id: ID }, params: () => ({ include: ['submission'] }), fields: [...ASSIGN_FIELDS, 'description', 'locked_for_user', 'lock_explanation'], fenceFields: ['description'] });
+  get({ name: 'get_new_quiz', group: F, path: (a) => `/courses/${a.course_id}/assignments/${a.quiz_id}`, schema: { course_id: COURSE, quiz_id: ID }, params: () => ({ include: ['submission'] }), fields: [...ASSIGN_FIELDS, 'description', 'locked_for_user', 'lock_explanation'] });
   tool({
     name: 'get_new_quiz_items', group: F,
     schema: { course_id: COURSE, quiz_id: ID },
