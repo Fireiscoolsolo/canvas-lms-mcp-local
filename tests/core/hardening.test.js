@@ -3,13 +3,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import JSZip from 'jszip';
 import { connect, BASE } from './fake-canvas.js';
 import { normalizeBase } from '../../core/canvas-client.js';
 import { readConfig } from '../../core/config.js';
 import { extractFileText } from '../../core/file-text.js';
-import { safeFileName } from '../../core/shared.js';
+import { createShared, safeFileName } from '../../core/shared.js';
 
 // ---------------------------------------------------------------------------------------------------------------
 // F23: the token never travels unencrypted
@@ -121,6 +122,15 @@ test('a download that runs past the limit is stopped, and leaves nothing half-wr
     const folder = path.join(s.dir, 'downloads');
     assert.deepEqual(fs.existsSync(folder) ? fs.readdirSync(folder) : [], [], 'no file and no partial file');
   } finally { await s.close(); }
+});
+
+test('saved text never replaces another file, and the same text twice is saved once', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canvas-text-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const { saveDownload } = createShared({ canvas: {}, cfg: { downloadDir: dir }, dates: {} });
+  for (const words of ['été', 'été', 'other', '']) await saveDownload({ text: words, name: 'notes.txt' });
+  assert.deepEqual(fs.readdirSync(dir).sort().map((f) => [f, fs.readFileSync(path.join(dir, f), 'utf8')]), [['notes (1).txt', 'other'], ['notes (2).txt', ''], ['notes.txt', 'été']]);
+  assert.equal((await saveDownload({ text: 'été', name: 'notes.txt' })).bytes, 5);
 });
 
 test('a big download is saved whole, and the same file twice is saved once', { timeout: 60000 }, async () => {

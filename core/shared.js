@@ -54,8 +54,8 @@ function fileDigest(file) {
 }
 
 /**
- * Give a finished temp file its name in `folder`, the way writeNew does for bytes in memory: never over an existing
- * file. If a file of that name already holds the same bytes, that one is kept and the temp file goes.
+ * Give a finished temp file its name in `folder`, never over an existing file: a different one gets " (1)" added. If a
+ * file of that name already holds the same bytes, that one is kept and the temp file goes.
  */
 function placeNew(folder, name, tmp, size, digest) {
   const { name: stem, ext } = path.parse(name);
@@ -174,22 +174,6 @@ function realPath(p) {
 export function onAnotherComputer(p, own = []) {
   const share = (x) => path.win32.parse(x || '').root.toLowerCase();
   return /^\\\\/.test(p) && (/^\\\\[?.]\\/.test(p) || !own.some((o) => share(o) === share(p)));
-}
-
-/** Save without ever replacing another file: a different file gets " (1)" added, and the same bytes aren't saved twice. */
-function writeNew(folder, name, data) {
-  const { name: stem, ext } = path.parse(name);
-  for (let n = 0; n < 1000; n++) {
-    const dest = path.join(folder, n ? `${stem} (${n})${ext}` : name);
-    try {
-      fs.writeFileSync(dest, data, { flag: 'wx' });
-      return dest;
-    } catch (e) {
-      if (e.code !== 'EEXIST') throw e;
-      if (fs.statSync(dest).size === data.length && fs.readFileSync(dest).equals(data)) return dest;
-    }
-  }
-  throw new CanvasError(`There are already 1,000 files called ${name} in ${folder}.`);
 }
 
 // What an upload must never pick up, whoever asks: files that hold keys or sign-ins, and the folders that keep them.
@@ -541,16 +525,8 @@ export function createShared({ canvas, cfg, dates, fileLink = localFileLink, fet
    */
   async function saveDownload({ url, text, dir = cfg.downloadDir, name, contentType }) {
     const folder = downloadFolder(dir);
-    let dest;
-    let bytes;
-    if (text !== undefined) {
-      const data = Buffer.from(text);
-      dest = writeNew(folder, safeFileName(name), data);
-      bytes = data.length;
-    } else {
-      // Streamed to disk, so a big file never has to fit in memory.
-      ({ dest, bytes } = await streamToFolder(await fetchFile(url), folder, safeFileName(name), downloadLimitBytes));
-    }
+    // Streamed to disk, so a big file never has to fit in memory.
+    const { dest, bytes } = await streamToFolder(text === undefined ? await fetchFile(url) : new Response(text), folder, safeFileName(name), downloadLimitBytes);
     return { saved_to: dest, bytes, link: fileLink(dest, { name: path.basename(dest), mimeType: contentType, bytes }) };
   }
 
