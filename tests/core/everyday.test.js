@@ -267,6 +267,12 @@ test('when the teacher hid the Files page, files are found through modules, page
   assert.match(saved.note, /Files page/);
 });
 
+test('folders show up when the folder above them is hidden', async () => {
+  const folders = [{ id: '21', name: 'Week 1', parent_folder_id: '20', files_count: 1 }, { id: '22', name: 'Extra', parent_folder_id: '21', files_count: 0 }];
+  const tree = (m, p) => (/\/folders$/.test(p) ? { body: folders } : /courses\/1\/files$/.test(p) ? { body: [{ id: '5', display_name: 'notes.pdf', size: 2048, folder_id: '21' }] } : null);
+  assert.match(text(await run(tree, 'get_folder_tree', { course_id: '1' })), /^\[Week 1\].*\n {2}notes\.pdf.*\n {2}\[Extra\]/m);
+});
+
 test('a rejected token is still a rejected token, and an open Files page is asked only once', async () => {
   const bad = await run((m, p) => (/files$/.test(p) ? { status: 401, body: { errors: [{ message: 'Invalid access token.' }] } } : null), 'list_course_files', { course_id: '1' });
   assert.match(text(bad), /token was rejected/);

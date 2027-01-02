@@ -23,8 +23,10 @@ export default function register(ctx) {
       const line = (file) => `${file.display_name}  (${Math.round((file.size || 0) / 1024)}kb, id=${file.id})`;
       if (note) return ok(files.map(line).join('\n') || 'No files found.', note);
       const folders = await canvas.paginate(`/courses/${a.course_id}/folders`, null, { max: 200 });
+      const seen = new Set(folders.map((f) => String(f.id)));
       const byParent = new Map();
-      for (const f of folders) { const k = String(f.parent_folder_id || 'root'); if (!byParent.has(k)) byParent.set(k, []); byParent.get(k).push(f); }
+      // A folder whose parent isn't in the list starts at the top: Canvas leaves out the ones a student can't see.
+      for (const f of folders) { const k = seen.has(String(f.parent_folder_id)) ? String(f.parent_folder_id) : 'root'; if (!byParent.has(k)) byParent.set(k, []); byParent.get(k).push(f); }
       const filesByFolder = new Map();
       for (const f of files) { const k = String(f.folder_id); if (!filesByFolder.has(k)) filesByFolder.set(k, []); filesByFolder.get(k).push(f); }
       const lines = [];
@@ -37,8 +39,6 @@ export default function register(ctx) {
         }
       };
       walk('root', 0);
-      const rootless = folders.filter((f) => !f.parent_folder_id);
-      if (!lines.length && rootless.length) for (const f of rootless) lines.push(`[${f.name}]/`);
       return ok(lines.join('\n') || 'No files or folders visible in this course.');
     },
   });

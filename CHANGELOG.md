@@ -30,7 +30,7 @@ All notable changes to `canvas-lms-mcp-local`. The tools are shared with the Rem
 - Teacher text keeps its question numbers, powers, code and lists. Files in any alphabet are read.
 - Search finds words in any order and the words students use, covers the syllabus and modules, and says what it couldn't read.
 - A group discussion post goes to your own group, and the note to your teacher arrives where Canvas shows it.
-- Group pages and discussions work like a course's, and files are found when a course hides its Files page.
+- Group pages and discussions work like a course's, and files are found when a course hides its Files page or a folder above them.
 - Several courses are read side by side, a file is downloaded once, and the tool list is about a tenth shorter.
 - Every app starts the newest version from npm, never a copy a project folder brought along, and starts offline too.
 - The server ends when the app closes. A read Canvas never answers doesn't hold up the others, and neither does a broken or very long web page, table or text file. A small spreadsheet that would fill the memory is refused with a clear note.
