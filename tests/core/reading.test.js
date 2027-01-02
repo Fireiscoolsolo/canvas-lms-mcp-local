@@ -1,13 +1,8 @@
 // Reading course material: files, pages, search, modules and quizzes say what is there, and what they couldn't look at.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { connect, BASE } from './fake-canvas.js';
+import { BASE, connect, run, text } from './fake-canvas.js';
 
-const text = (r) => r.content[0].text;
-const run = async (override, name, args, look = () => {}) => {
-  const c = await connect({ override });
-  try { const r = await c.client.callTool({ name, arguments: args }); await look(c, r); return r; } finally { await c.close(); }
-};
 const file = (body, extra = {}) => (method, p) => (/\/files\/\d+$/.test(p) ? { body: { id: '7', display_name: 'notes.txt', 'content-type': 'text/plain', size: 9, updated_at: '2026-10-01T00:00:00Z', url: `${BASE}/files/7/download`, ...extra } }
   : /download$/.test(p) ? { body } : null);
 
@@ -19,28 +14,26 @@ test('files in any alphabet are read, not called scans', async () => {
 test('a locked file or page says why, without blaming the connection', async () => {
   const locked = { locked_for_user: true, url: '', lock_explanation: '<p>This is locked until <b>Jan 5</b></p>' };
   for (const name of ['read_course_file', 'download_file']) {
-    await run(file('x', locked), name, { file_id: '7' }, (c, r) => {
+    await run(file('x', locked), name, { file_id: '7' }, { look: (c, r) => {
       assert.equal(r.isError, true);
       assert.match(text(r), /notes\.txt.*locked.*Jan 5/s);
       assert.equal(c.calls.filter((x) => /download/.test(x.path)).length, 0);
-    });
+    } });
   }
   const page = await run((m, p) => (/\/pages\//.test(p) ? { body: { title: 'Week 1', locked_for_user: true, lock_explanation: 'Opens Jan 5' } } : null), 'get_page_content', { course_id: '1', page_url: 'week-1' });
   assert.match(text(page), /Opens Jan 5/);
 });
 
-test('a long file is downloaded once, and again when the teacher changes it', async () => {
+test('a long file is downloaded once, and again when the teacher changes it', async (t) => {
   let updated = '2026-10-01T00:00:00Z';
-  const c = await connect({ override: (m, p) => file('word '.repeat(50), { updated_at: updated })(m, p) });
-  try {
-    const part = (offset) => c.client.callTool({ name: 'read_course_file', arguments: { file_id: '7', offset, max_chars: 100 } });
-    const downloads = () => c.calls.filter((x) => /download/.test(x.path)).length;
-    await part(0); await part(100);
-    assert.equal(downloads(), 1);
-    updated = '2026-10-02T00:00:00Z';
-    await part(200);
-    assert.equal(downloads(), 2);
-  } finally { await c.close(); }
+  const c = await connect(t, { override: (m, p) => file('word '.repeat(50), { updated_at: updated })(m, p) });
+  const part = (offset) => c.client.callTool({ name: 'read_course_file', arguments: { file_id: '7', offset, max_chars: 100 } });
+  const downloads = () => c.calls.filter((x) => /download/.test(x.path)).length;
+  await part(0); await part(100);
+  assert.equal(downloads(), 1);
+  updated = '2026-10-02T00:00:00Z';
+  await part(200);
+  assert.equal(downloads(), 2);
 });
 
 const refused = { status: 403, body: { errors: [{ message: 'unauthorized' }] } };
@@ -104,10 +97,10 @@ test('quizzes: extra time comes from your own attempt, and New Quizzes from the 
   assert.match(text(none), /ask your teacher/i);
 
   const list = (m, p) => (/\/assignments$/.test(p) ? { body: [{ id: '2', name: 'Essay' }, { id: '5', name: 'Unit test', is_quiz_lti_assignment: true }] } : null);
-  await run(list, 'list_new_quizzes', { course_id: '1' }, (c, r) => {
+  await run(list, 'list_new_quizzes', { course_id: '1' }, { look: (c, r) => {
     assert.match(text(r), /Unit test/);
     assert.doesNotMatch(text(r), /Essay/);
-  });
+  } });
   await run(null, 'get_new_quiz', { course_id: '1', quiz_id: '5' }, (c) => assert.ok(c.calls.some((x) => x.path === '/courses/1/assignments/5')));
   const items = await run(null, 'get_new_quiz_items', { course_id: '1', quiz_id: '5' }, (c) => assert.ok(!c.calls.some((x) => /items/.test(x.path))));
   assert.match(text(items), /doesn't share/);
@@ -141,27 +134,25 @@ test('answers are not padded with indentation', async () => {
 
 test('ticking off a module item asks first and names it, because the teacher sees it', async () => {
   for (const name of ['mark_module_item_done', 'mark_module_item_read']) {
-    await run((m, p) => (/items\/3$/.test(p) ? { body: { id: '3', title: 'Read chapter 2' } } : null), name, { course_id: '1', module_id: '2', item_id: '3' }, (c, r) => {
+    await run((m, p) => (/items\/3$/.test(p) ? { body: { id: '3', title: 'Read chapter 2' } } : null), name, { course_id: '1', module_id: '2', item_id: '3' }, { look: (c, r) => {
       assert.match(text(r), /Read chapter 2/);
       assert.match(text(r), /teacher/i);
       assert.deepEqual(c.calls.filter((x) => x.method !== 'GET'), []);
-    });
+    } });
   }
 });
 
-test('a course download keeps the course\'s folders and skips what is already there', async () => {
+test('a course download keeps the course\'s folders and skips what is already there', async (t) => {
   const files = [{ id: '1', folder_id: '11', display_name: 'notes.txt', size: 5, url: `${BASE}/files/1/download` }, { id: '2', folder_id: '12', display_name: 'notes.txt', size: 5, url: `${BASE}/files/2/download` }, { id: '3', folder_id: '10', display_name: 'top.txt', size: 5, url: `${BASE}/files/3/download` }];
   const folders = [{ id: '10', full_name: 'course files' }, { id: '11', full_name: 'course files/Week 1' }, { id: '12', full_name: 'course files/../Week 2' }];
-  const c = await connect({ override: (m, p) => (/\/folders$/.test(p) ? { body: folders } : /courses\/1\/files$/.test(p) ? { body: files } : /download$/.test(p) ? { body: 'hello' } : null) });
-  try {
-    const go = async () => JSON.parse(text(await c.client.callTool({ name: 'download_all_course_files', arguments: { course_id: '1' } })));
-    const first = await go();
-    assert.deepEqual(first.files.map((f) => f.file.replaceAll('\\', '/')), ['Week 1/notes.txt', 'Week 2/notes.txt', 'top.txt']);
-    const before = c.calls.filter((x) => /download/.test(x.path)).length;
-    const again = await go();
-    assert.equal(again.already_there, 3);
-    assert.equal(c.calls.filter((x) => /download/.test(x.path)).length, before);
-  } finally { await c.close(); }
+  const c = await connect(t, { override: (m, p) => (/\/folders$/.test(p) ? { body: folders } : /courses\/1\/files$/.test(p) ? { body: files } : /download$/.test(p) ? { body: 'hello' } : null) });
+  const go = async () => JSON.parse(text(await c.client.callTool({ name: 'download_all_course_files', arguments: { course_id: '1' } })));
+  const first = await go();
+  assert.deepEqual(first.files.map((f) => f.file.replaceAll('\\', '/')), ['Week 1/notes.txt', 'Week 2/notes.txt', 'top.txt']);
+  const before = c.calls.filter((x) => /download/.test(x.path)).length;
+  const again = await go();
+  assert.equal(again.already_there, 3);
+  assert.equal(c.calls.filter((x) => /download/.test(x.path)).length, before);
 });
 
 test('list_courses mentions courses that have not started and invitations', async () => {

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
-import { connect, BASE } from './fake-canvas.js';
+import { BASE, connect, pdfOf } from './fake-canvas.js';
 import { pageImages, grayPng } from '../../core/file-text.js';
 
 /** A PDF whose pages are one uncompressed picture each, the way a scanner makes them. */
@@ -15,12 +15,7 @@ function scannedPdf(pages) {
     objects.push(`<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`);
     objects.push(`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /${space} /BitsPerComponent ${bits} /Length ${data.length} >>\nstream\n${data.toString('latin1')}\nendstream`);
   });
-  let out = '%PDF-1.4\n';
-  const offsets = [];
-  objects.forEach((body, i) => { offsets.push(out.length); out += `${i + 1} 0 obj\n${body}\nendobj\n`; });
-  const xref = out.length;
-  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
-  return Buffer.from(`${out}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`, 'latin1');
+  return pdfOf(objects);
 }
 
 /** What a picture viewer would see: size and the gray value (0 to 255) of each point. */
@@ -75,7 +70,7 @@ const canvasFile = (body, meta) => (m, p) => (/\/files\/\d+$/.test(p) ? { body: 
 /** The fake Canvas only answers with text, so the bytes of a file are put in here. */
 const serving = (bytes) => (f) => async (url, opts) => (/files\/7\/download/.test(String(url)) ? new Response(bytes, { status: 200 }) : f(url, opts));
 const read = async (bytes, args, meta) => {
-  const c = await connect({ override: canvasFile(bytes, meta), wrapFetch: serving(bytes) });
+  const c = await connect(null, { override: canvasFile(bytes, meta), wrapFetch: serving(bytes) });
   try { return await c.client.callTool({ name: 'read_course_file', arguments: { file_id: '7', ...args } }); } finally { await c.close(); }
 };
 
@@ -100,10 +95,10 @@ test('a photo is shown as it is, unless it is too big for an answer', async () =
   assert.match(big.content[0].text, /4 MB.*download_file/s);
 });
 
-test('new pages, files and announcements can be attached to a chat', async () => {
+test('new pages, files and announcements can be attached to a chat', async (t) => {
   const day = (n) => new Date(Date.now() - n * 86400000).toISOString();
   const file = { id: '7', display_name: 'handout.txt', 'content-type': 'text/plain', size: 20, updated_at: day(1), url: `${BASE}/files/7/download` };
-  const c = await connect({
+  const c = await connect(t, {
     override: (m, p) => {
       if (/\/courses\/1\/pages$/.test(p)) return { body: [{ url: 'été', title: 'Été', updated_at: day(3), published: true }, { url: 'week-6', title: 'Week 6', updated_at: day(2), published: true }, { url: 'old', title: 'Last year', updated_at: day(300), published: true }] };
       if (/\/courses\/1\/pages\/week-6$/.test(p)) return { body: { url: 'week-6', title: 'Week 6', body: '<p>Photosynthesis</p>' } };
@@ -117,17 +112,15 @@ test('new pages, files and announcements can be attached to a chat', async () =>
     },
     wrapFetch: serving(Buffer.from('Chlorophyll is green.')),
   });
-  try {
-    const { resources } = await c.client.listResources();
-    const uris = resources.map((r) => r.uri);
-    for (const uri of ['canvas://courses/1/pages/week-6', 'canvas://courses/1/files/7', 'canvas://courses/1/announcements/30', 'canvas://courses/1/syllabus']) assert.ok(uris.includes(uri), `${uri} in ${uris}`);
-    assert.ok(!uris.includes('canvas://courses/1/pages/old'), 'only what changed lately');
-    assert.ok(!uris.includes('canvas://courses/1/files/8'), 'only what can be read');
-    const text = async (uri) => (await c.client.readResource({ uri })).contents[0].text;
-    assert.match(await text('canvas://courses/1/pages/week-6'), /Week 6[^]*page[^]*Photosynthesis/);
-    assert.match(await text('canvas://courses/1/pages/%C3%A9t%C3%A9'), /Lecture/, 'page names in other languages work');
-    assert.match(await text('canvas://courses/1/files/7'), /handout\.txt[^]*Chlorophyll is green/);
-    assert.match(await text('canvas://courses/1/announcements/30'), /Room change[^]*Dr\. Lee[^]*We meet in B12/);
-    await assert.rejects(c.client.readResource({ uri: 'canvas://courses/1/pages/..%2F..%2Fusers' }), /isn't a Canvas ID/);
-  } finally { await c.close(); }
+  const { resources } = await c.client.listResources();
+  const uris = resources.map((r) => r.uri);
+  for (const uri of ['canvas://courses/1/pages/week-6', 'canvas://courses/1/files/7', 'canvas://courses/1/announcements/30', 'canvas://courses/1/syllabus']) assert.ok(uris.includes(uri), `${uri} in ${uris}`);
+  assert.ok(!uris.includes('canvas://courses/1/pages/old'), 'only what changed lately');
+  assert.ok(!uris.includes('canvas://courses/1/files/8'), 'only what can be read');
+  const text = async (uri) => (await c.client.readResource({ uri })).contents[0].text;
+  assert.match(await text('canvas://courses/1/pages/week-6'), /Week 6[^]*page[^]*Photosynthesis/);
+  assert.match(await text('canvas://courses/1/pages/%C3%A9t%C3%A9'), /Lecture/, 'page names in other languages work');
+  assert.match(await text('canvas://courses/1/files/7'), /handout\.txt[^]*Chlorophyll is green/);
+  assert.match(await text('canvas://courses/1/announcements/30'), /Room change[^]*Dr\. Lee[^]*We meet in B12/);
+  await assert.rejects(c.client.readResource({ uri: 'canvas://courses/1/pages/..%2F..%2Fusers' }), /isn't a Canvas ID/);
 });

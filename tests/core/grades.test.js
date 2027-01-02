@@ -92,10 +92,10 @@ test('the grade trend compares recent work with the work before it, by due date'
   assert.equal(gradeTrend(rows([80])).trend, 'not enough graded work yet');
 });
 
-test('grade tools: the course decides about weights, and the current grading period is shown', async () => {
+test('grade tools: the course decides about weights, and the current grading period is shown', async (t) => {
   const groups = [{ id: '1', name: 'A', group_weight: 90, assignments: [done(100)] }, { id: '2', name: 'B', group_weight: 10, assignments: [done(10)] }];
   const seen = [];
-  const { client, close } = await connect({ override: (m, p, u) => {
+  const { client } = await connect(t, { override: (m, p, u) => {
     if (/assignment_groups$/.test(p)) { seen.push(u.searchParams.get('grading_period_id')); return { body: groups }; }
     if (/^\/courses\/1$/.test(p)) return { body: { id: '1', name: 'Bio', apply_assignment_group_weights: false, grading_standard_id: '77' } };
     if (/grading_standards$/.test(p)) return { body: [] };
@@ -112,5 +112,4 @@ test('grade tools: the course decides about weights, and the current grading per
   assert.match(grades, /"grading_period":\s*"Q2"/);
   assert.match(grades, /"grading_period_score":\s*93/);
   assert.match(grades, /counts everything not graded yet as zero/);
-  await close();
 });

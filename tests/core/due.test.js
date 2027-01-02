@@ -26,7 +26,7 @@ function canvas({ items = [], refuse = [], answers = {}, seen = [] } = {}) {
 }
 async function at(now, opts, run, env = {}) {
   mock.timers.enable({ apis: ['Date'], now: new Date(now) });
-  const s = await connect({ env, override: canvas(opts) });
+  const s = await connect(null, { env, override: canvas(opts) });
   try {
     await run(async (name, args = {}) => {
       const r = await s.client.callTool({ name, arguments: args });
@@ -104,18 +104,17 @@ test('a part Canvas refuses is named, and its number is left out', async () => {
   });
 });
 
-test('refused permission is not called a rejected token, whatever language the account uses', async () => {
+test('refused permission is not called a rejected token, whatever language the account uses', async (t) => {
   const answers = {};
-  const s = await connect({ override: (m, p) => (/^\/courses\/1$/.test(p) ? { status: 401, body: { status: 'unauthorized', errors: [{ message: 'el usuario no tiene permiso' }] } } : undefined) });
+  const s = await connect(t, { override: (m, p) => (/^\/courses\/1$/.test(p) ? { status: 401, body: { status: 'unauthorized', errors: [{ message: 'el usuario no tiene permiso' }] } } : undefined) });
   const r = await s.client.callTool({ name: 'get_course', arguments: { course_id: '1' } });
   assert.match(r.content[0].text, /isn't allowed/, String(answers));
-  await s.close();
 });
 
-test('"what is new?" only moves its mark after a successful look without a date', async () => {
+test('"what is new?" only moves its mark after a successful look without a date', async (t) => {
   let down = true;
   const stream = [{ id: '1', type: 'Submission', title: 'Quiz 1', updated_at: '2026-11-09T12:00:00Z', score: 9 }];
-  const s = await connect({ override: (m, p) => (/activity_stream$/.test(p) ? (down ? { status: 403, body: {} } : { body: stream }) : undefined) });
+  const s = await connect(t, { override: (m, p) => (/activity_stream$/.test(p) ? (down ? { status: 403, body: {} } : { body: stream }) : undefined) });
   mock.timers.enable({ apis: ['Date'], now: new Date(MORNING) });
   const call = (args = {}) => s.client.callTool({ name: 'diff_since_last_check', arguments: args });
   try {
@@ -124,18 +123,18 @@ test('"what is new?" only moves its mark after a successful look without a date'
     await call({ since: '2026-11-10T00:00:00Z' });
     assert.match((await call()).content[0].text, /"changed_items":\s*1/);
     assert.match((await call()).content[0].text, /"changed_items":\s*0/);
-  } finally { mock.timers.reset(); await s.close(); }
+  } finally { mock.timers.reset(); }
 });
 
-test('"what is new?" reads on until the last check and says when it had to stop', async () => {
+test('"what is new?" reads on until the last check and says when it had to stop', async (t) => {
   const page = (n) => Array.from({ length: 100 }, (_, i) => ({ id: `${n}-${i}`, type: 'Message', title: 'x', updated_at: new Date(Date.parse(MORNING) - (n * 100 + i) * 60000).toISOString() }));
   const answers = { '/users/self/activity_stream': (u) => page(Number(u.searchParams.get('page') || 1)) };
-  const s = await connect({ override: (m, p, u) => (p === '/users/self/activity_stream' ? { body: answers[p](u), headers: { link: `<https://canvas.example.edu/api/v1/users/self/activity_stream?page=${Number(u.searchParams.get('page') || 1) + 1}>; rel="next"` } } : undefined) });
+  const s = await connect(t, { override: (m, p, u) => (p === '/users/self/activity_stream' ? { body: answers[p](u), headers: { link: `<https://canvas.example.edu/api/v1/users/self/activity_stream?page=${Number(u.searchParams.get('page') || 1) + 1}>; rel="next"` } } : undefined) });
   mock.timers.enable({ apis: ['Date'], now: new Date(MORNING) });
   try {
     const r = await s.client.callTool({ name: 'diff_since_last_check', arguments: { since: new Date(Date.parse(MORNING) - 250 * 60000).toISOString() } });
     assert.match(r.content[0].text, /"changed_items":\s*150/);
-  } finally { mock.timers.reset(); await s.close(); }
+  } finally { mock.timers.reset(); }
 });
 
 test('course_health_check trusts Canvas about what is missing', async () => {
@@ -227,10 +226,10 @@ test('week ahead and unread lists include announcements and calendar events, as 
   });
 });
 
-test('one course that hides announcements does not hide the others', async () => {
+test('one course that hides announcements does not hide the others', async (t) => {
   const two = [{ id: '1', name: 'Biology' }, { id: '2', name: 'Closed' }];
   const ann = (u) => { const codes = u.searchParams.getAll('context_codes[]'); return codes.includes('course_2') ? null : [{ id: '4', title: 'Hello', posted_at: MORNING, context_code: 'course_1' }]; };
-  const s = await connect({ override: (m, p, u) => {
+  const s = await connect(t, { override: (m, p, u) => {
     if (p === '/courses') return { body: two };
     if (p === '/announcements') { const b = ann(u); return b ? { body: b } : { status: 403, body: { status: 'unauthorized' } }; }
     return undefined;
@@ -238,7 +237,6 @@ test('one course that hides announcements does not hide the others', async () =>
   const r = await s.client.callTool({ name: 'list_announcements', arguments: {} });
   assert.match(r.content[0].text, /Hello/);
   assert.match(r.content[0].text, /Closed/);
-  await s.close();
 });
 
 test('exams without a date are still mentioned', async () => {
@@ -248,9 +246,8 @@ test('exams without a date are still mentioned', async () => {
   });
 });
 
-test('an unknown time zone falls back to the computer\'s, and test_connection says so', async () => {
-  const s = await connect({ env: { CANVAS_TIMEZONE: 'Eastern Time' } });
+test('an unknown time zone falls back to the computer\'s, and test_connection says so', async (t) => {
+  const s = await connect(t, { env: { CANVAS_TIMEZONE: 'Eastern Time' } });
   assert.ok(new Intl.DateTimeFormat('en-US', { timeZone: s.built.cfg.tz }));
   assert.match((await s.client.callTool({ name: 'test_connection', arguments: {} })).content[0].text, /Eastern Time/);
-  await s.close();
 });

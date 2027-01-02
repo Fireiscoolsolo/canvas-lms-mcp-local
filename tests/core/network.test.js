@@ -111,10 +111,10 @@ test('a real upload survives a dropped storage connection and sends the whole fo
   }
 });
 
-test('a failed upload says which step broke, in the answer and in the log, without the signed address or the token', async () => {
+test('a failed upload says which step broke, in the answer and in the log, without the signed address or the token', async (t) => {
   const lines = [];
   const { file, override } = upload({ error: failure('ECONNRESET') });
-  const s = await connect({ override, log: (l) => lines.push(l) });
+  const s = await connect(t, { override, log: (l) => lines.push(l) });
   const res = await confirmed(s.client, 'upload_to_my_files', { file_path: file });
   assert.equal(res.isError, true);
   assert.match(textOf(res), /step 2 of 3 \(storage upload on files\.example\.net\).*ECONNRESET.*after 4 attempts/);
@@ -122,27 +122,24 @@ test('a failed upload says which step broke, in the answer and in the log, witho
   const line = lines.find((l) => l.includes('tool failed'));
   assert.match(line, /^\d{4}-\d\d-\d\dT.*tool failed: upload_to_my_files step="storage upload" host=files\.example\.net code=ECONNRESET attempts=4: /);
   assert.doesNotMatch(lines.join('\n'), /SIGNED-SECRET|test-token-123456/);
-  await s.close();
 });
 
-test('a submission that fails after the upload is not repeated and says to check first', async () => {
+test('a submission that fails after the upload is not repeated and says to check first', async (t) => {
   const calls = [];
   const lines = [];
   const { file, override } = upload({ body: { id: '77', filename: 'essay.txt', size: 5 } }, (method, p) => (method === 'POST' && p.endsWith('/submissions') ? { error: failure('ECONNRESET') } : undefined));
-  const s = await connect({ calls, override, log: (l) => lines.push(l) });
+  const s = await connect(t, { calls, override, log: (l) => lines.push(l) });
   const res = await confirmed(s.client, 'submit_assignment_file', { course_id: '1', assignment_id: '1', file_path: file });
   assert.equal(res.isError, true);
   assert.match(textOf(res), /file id 77.*creating the submission failed.*get_my_submission/);
   assert.equal(calls.filter((c) => c.method === 'POST' && c.path.endsWith('/submissions')).length, 1);
   assert.match(lines.join('\n'), /step="submission create"/);
-  await s.close();
 });
 
-test('a missing file names the computer the server runs on', async () => {
-  const s = await connect();
+test('a missing file names the computer the server runs on', async (t) => {
+  const s = await connect(t);
   const res = await s.client.callTool({ name: 'upload_to_my_files', arguments: { file_path: path.join(os.tmpdir(), 'no-such-canvas-file.txt') } });
   assert.match(textOf(res), new RegExp(`File not found on the computer running this server \\(${os.hostname()}\\)`));
-  await s.close();
 });
 
 test('a file download survives a dropped connection', async () => {

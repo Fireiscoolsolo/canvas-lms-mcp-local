@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { connect, confirmed } from './fake-canvas.js';
+import { confirmed, connect, text } from './fake-canvas.js';
 import { confirmMessage } from '../../core/registry.js';
 
 const ASKS = { clientCapabilities: { elicitation: {} } };
@@ -18,24 +18,22 @@ const people = (m, p, u) => {
   return { body: [] };
 };
 const sent = (calls) => calls.filter((c) => c.method !== 'GET');
-const text = (r) => r.content[0].text;
 
-test('a question that fails or goes unanswered never lets the AI confirm by itself', async () => {
+test('a question that fails or goes unanswered never lets the AI confirm by itself', async (t) => {
   const calls = [];
-  const s = await connect({ ...ASKS, calls, override: people, onElicit: () => { throw new Error('window closed'); } });
+  const s = await connect(t, { ...ASKS, calls, override: people, onElicit: () => { throw new Error('window closed'); } });
   const r = await confirmed(s.client, 'send_message', MESSAGE);
   assert.equal(sent(calls).length, 0);
   assert.match(text(r), /No answer/);
   assert.doesNotMatch(text(r), /confirm_token="/);
-  await s.close();
 });
 
-test('a yes that comes after Stop sends nothing', async () => {
+test('a yes that comes after Stop sends nothing', async (t) => {
   const calls = [];
   let answer;
   let asked;
   const shown = new Promise((r) => { asked = r; });
-  const s = await connect({ ...ASKS, calls, override: people, onElicit: () => { asked(); return new Promise((r) => { answer = r; }); } });
+  const s = await connect(t, { ...ASKS, calls, override: people, onElicit: () => { asked(); return new Promise((r) => { answer = r; }); } });
   const stop = new AbortController();
   const call = s.client.callTool({ name: 'send_message', arguments: MESSAGE }, undefined, { signal: stop.signal }).catch(() => null);
   await shown;
@@ -45,15 +43,13 @@ test('a yes that comes after Stop sends nothing', async () => {
   await call;
   await new Promise((r) => { setTimeout(r, 50); });
   assert.equal(sent(calls).length, 0);
-  await s.close();
 });
 
-test('pressing Accept is the yes, with no box to tick', async () => {
+test('pressing Accept is the yes, with no box to tick', async (t) => {
   const calls = [];
-  const s = await connect({ ...ASKS, calls, override: people, onElicit: (req) => { assert.deepEqual(req.params.requestedSchema.properties, {}); return { action: 'accept', content: {} }; } });
+  const s = await connect(t, { ...ASKS, calls, override: people, onElicit: (req) => { assert.deepEqual(req.params.requestedSchema.properties, {}); return { action: 'accept', content: {} }; } });
   await s.client.callTool({ name: 'send_message', arguments: MESSAGE });
   assert.equal(sent(calls).length, 1);
-  await s.close();
 });
 
 test('the question shows the whole message, or says how much is missing and shows the end', () => {
@@ -64,8 +60,8 @@ test('the question shows the whole message, or says how much is missing and show
   assert.match(huge, /LAST SENTENCE/);
 });
 
-test('a message preview names every person, explains groups, and refuses an unknown ID', async () => {
-  const s = await connect({ override: people });
+test('a message preview names every person, explains groups, and refuses an unknown ID', async (t) => {
+  const s = await connect(t, { override: people });
   const r = text(await s.client.callTool({ name: 'send_message', arguments: { ...MESSAGE, recipients: ['901', 'course_1_teachers'] } }));
   assert.match(r, /Person 901/);
   assert.match(r, /2 people: Prof\. Lee, Dr\. Kim/);
@@ -73,15 +69,14 @@ test('a message preview names every person, explains groups, and refuses an unkn
   const unknown = await s.client.callTool({ name: 'send_message', arguments: { ...MESSAGE, recipients: ['404'] } });
   assert.ok(unknown.isError);
   assert.match(text(unknown), /404/);
-  await s.close();
 });
 
-test('approvals name the group, the people and the post, not just numbers', async () => {
+test('approvals name the group, the people and the post, not just numbers', async (t) => {
   const override = (m, p, u) => people(m, p, u) || (m !== 'GET' ? undefined
     : p === '/groups/9' ? { body: { id: '9', name: 'Lab team 4', members_count: 3 } }
       : /entry_list$/.test(p) ? { body: [{ id: '3', user_name: 'Sam', message: '<p>Mitosis has four phases</p>' }] }
         : p === '/conversations/1' ? { body: { id: '1', subject: 'Field trip', participants: [person('5', 'Ana')] } } : undefined);
-  const s = await connect({ override });
+  const s = await connect(t, { override });
   const show = async (name, args) => text(await s.client.callTool({ name, arguments: args }));
   assert.match(await show('join_group', { group_id: '9' }), /Lab team 4/);
   assert.match(await show('leave_group', { group_id: '9' }), /Lab team 4/);
@@ -89,7 +84,6 @@ test('approvals name the group, the people and the post, not just numbers', asyn
   assert.match(await show('batch_update_conversations', { conversation_ids: ['1'], event: 'destroy' }), /DELETE[\s\S]*Field trip/);
   assert.match(await show('reply_to_entry', { course_id: '1', topic_id: '2', entry_id: '3', message: 'x' }), /Sam[\s\S]*Mitosis/);
   assert.match(await show('edit_my_entry', { course_id: '1', topic_id: '2', entry_id: '3', message: 'x' }), /Mitosis/);
-  await s.close();
 });
 
 const assignment = (more = {}) => (m, p) => (m === 'GET' && p === '/courses/1/assignments/2'
@@ -97,29 +91,27 @@ const assignment = (more = {}) => (m, p) => (m === 'GET' && p === '/courses/1/as
   : m === 'GET' && p === '/courses/1' ? { body: { id: '1', name: 'Biology' } } : undefined);
 const WORK = { course_id: '1', assignment_id: '2' };
 
-test('the note to the teacher is sent where Canvas reads it', async () => {
+test('the note to the teacher is sent where Canvas reads it', async (t) => {
   const calls = [];
-  const s = await connect({ calls, override: assignment() });
+  const s = await connect(t, { calls, override: assignment() });
   for (const [name, args] of [['submit_assignment_text', { body: 'My report' }], ['submit_assignment_url', { url: 'https://x.example' }]]) {
     await confirmed(s.client, name, { ...WORK, ...args, comment: 'Sorry it is late' });
     const body = sent(calls).pop().body;
     assert.deepEqual(body.comment, { text_comment: 'Sorry it is late' }, name);
     assert.equal(body.submission.comment, undefined, name);
   }
-  await s.close();
 });
 
-test('plain text keeps its paragraphs and signs, and HTML is left as it is', async () => {
+test('plain text keeps its paragraphs and signs, and HTML is left as it is', async (t) => {
   const calls = [];
-  const s = await connect({ calls, override: assignment() });
+  const s = await connect(t, { calls, override: assignment() });
   await confirmed(s.client, 'submit_assignment_text', { ...WORK, body: 'If x < 5\nthen y.\n\nSecond part.' });
   assert.equal(sent(calls).pop().body.submission.body, '<p>If x &lt; 5<br>then y.</p>\n<p>Second part.</p>');
   await confirmed(s.client, 'submit_assignment_text', { ...WORK, body: '<p>Done <em>here</em></p>' });
   assert.equal(sent(calls).pop().body.submission.body, '<p>Done <em>here</em></p>');
-  await s.close();
 });
 
-test('handing in is refused before anything is uploaded when Canvas would not count it', async () => {
+test('handing in is refused before anything is uploaded when Canvas would not count it', async (t) => {
   const cases = [
     [{ locked_for_user: true, lock_at: '2026-01-05T04:59:00Z' }, 'submit_assignment_text', { body: 'x' }, /closed/i],
     [{ submission_types: ['online_upload'] }, 'submit_assignment_text', { body: 'x' }, /doesn't take text/i],
@@ -128,27 +120,25 @@ test('handing in is refused before anything is uploaded when Canvas would not co
   ];
   for (const [more, name, { file, ...args }, why] of cases) {
     const calls = [];
-    const s = await connect({ calls, override: assignment(more) });
+    const s = await connect(t, { calls, override: assignment(more) });
     if (file) { args.file_path = path.join(s.dir, file); fs.writeFileSync(args.file_path, 'x'); }
     const r = await confirmed(s.client, name, { ...WORK, ...args });
     assert.ok(r.isError, name);
     assert.match(text(r), why);
     assert.equal(sent(calls).length, 0);
-    await s.close();
   }
 });
 
-test('the preview before handing in has the course, the note and what to watch out for', async () => {
-  const s = await connect({ override: assignment({ group_category_id: '4', due_at: '2026-01-01T00:00:00Z', submission: { attempt: 1, submitted_at: '2025-12-30T00:00:00Z' } }) });
+test('the preview before handing in has the course, the note and what to watch out for', async (t) => {
+  const s = await connect(t, { override: assignment({ group_category_id: '4', due_at: '2026-01-01T00:00:00Z', submission: { attempt: 1, submitted_at: '2025-12-30T00:00:00Z' } }) });
   const r = text(await s.client.callTool({ name: 'submit_assignment_text', arguments: { ...WORK, body: 'three words here', comment: 'Hello' } }));
   for (const expected of [/Biology/, /whole group/, /late/i, /replaces/i, /"note_to_teacher":\s*"Hello"/, /"attempts":\s*"1 used, no limit"/, /"words":\s*3/]) assert.match(r, expected);
-  await s.close();
 });
 
-test('several files go in as one submission, with files already in Canvas, and a receipt comes back', async () => {
+test('several files go in as one submission, with files already in Canvas, and a receipt comes back', async (t) => {
   const calls = [];
   let done = false;
-  const s = await connect({ calls, override: (m, p, u) => {
+  const s = await connect(t, { calls, override: (m, p, u) => {
     if (m === 'POST' && p.endsWith('/submissions/self/files')) return { body: { upload_url: 'https://canvas.example.edu/upload', upload_params: {} } };
     if (p === '/upload' || u.pathname === '/upload') return { body: { id: `up${calls.length}` } };
     if (m === 'POST' && p.endsWith('/submissions')) { done = true; return { body: { id: '1', attempt: 2, submitted_at: '2026-01-02T00:00:00Z' } }; }
@@ -164,12 +154,11 @@ test('several files go in as one submission, with files already in Canvas, and a
   assert.match(text(r), /"receipt"[\s\S]*a\.txt[\s\S]*b\.txt/);
   assert.match(text(r), /"note_to_teacher_arrived":\s*true/);
   assert.equal(calls.find((c) => c.path.endsWith('/submissions/self/files')).body.content_type, undefined);
-  await s.close();
 });
 
-test('a post to a group discussion goes to the student\'s own group', async () => {
+test('a post to a group discussion goes to the student\'s own group', async (t) => {
   const calls = [];
-  const s = await connect({ calls, override: (m, p) => {
+  const s = await connect(t, { calls, override: (m, p) => {
     if (m === 'GET' && p === '/courses/1/discussion_topics/2') return { body: { id: '2', title: 'Week 3', group_topic_children: [{ id: '21', group_id: '8' }, { id: '22', group_id: '9' }] } };
     if (p === '/users/self/groups') return { body: [{ id: '9', name: 'Team Blue' }] };
     return undefined;
@@ -178,13 +167,12 @@ test('a post to a group discussion goes to the student\'s own group', async () =
   assert.match(text(await s.client.callTool({ name: 'post_entry', arguments: args })), /Team Blue/);
   await confirmed(s.client, 'post_entry', args);
   assert.equal(sent(calls).pop().path, '/groups/9/discussion_topics/22/entries');
-  await s.close();
 });
 
-test('a thread shows the newest posts, counts what it leaves out, and says what you wrote', async () => {
+test('a thread shows the newest posts, counts what it leaves out, and says what you wrote', async (t) => {
   const seen = [];
   const reply = (id, user, parent) => ({ id, user_id: user, parent_id: parent, message: `<p>post ${id}</p>`, created_at: '2026-01-01T00:00:00Z' });
-  const s = await connect({ override: (m, p, u) => {
+  const s = await connect(t, { override: (m, p, u) => {
     if (!p.endsWith('/view')) return undefined;
     seen.push(u.searchParams.get('include_new_entries'));
     return { body: { participants: [{ id: '1', display_name: 'Me' }, { id: '6', display_name: 'Ana' }], view: [{ ...reply('10', '6'), replies: [reply('11', '1', '10')] }, reply('12', '6')], new_entries: [reply('13', '1', null)] } };
@@ -193,17 +181,15 @@ test('a thread shows the newest posts, counts what it leaves out, and says what 
   const all = await show({});
   assert.deepEqual([seen[0], all.entries_returned, all.entries.length, all.your_posts, all.your_replies], ['1', 4, 3, 1, 1]);
   assert.deepEqual((({ entries_returned: n, not_shown: h }) => [n, h])(await show({ max_entries: 1 })), [1, 3]);
-  await s.close();
 });
 
-test('"post first" and a closed assignment are explained as what they are', async () => {
-  const s = await connect({ override: (m, p) => (p.endsWith('/view') ? { status: 403, body: { errors: [{ message: 'require_initial_post' }] } } : undefined) });
+test('"post first" and a closed assignment are explained as what they are', async (t) => {
+  const s = await connect(t, { override: (m, p) => (p.endsWith('/view') ? { status: 403, body: { errors: [{ message: 'require_initial_post' }] } } : undefined) });
   assert.match(text(await s.client.callTool({ name: 'get_full_topic_view', arguments: { course_id: '1', topic_id: '2' } })), /post .*before you can read/i);
-  await s.close();
 });
 
-test('peer reviews are the ones you owe, with the work, and the preview names the classmate', async () => {
-  const s = await connect({ override: (m, p) => {
+test('peer reviews are the ones you owe, with the work, and the preview names the classmate', async (t) => {
+  const s = await connect(t, { override: (m, p) => {
     if (p === '/planner/items') return { body: [{ plannable_type: 'assessment_request', plannable_id: '4', course_id: '1', context_name: 'Biology', html_url: '/courses/1/assignments/2/submissions/6', plannable: { title: 'Lab report', todo_date: '2027-01-02T00:00:00Z' }, submissions: false }] };
     if (p === '/courses/1/assignments/2/submissions/6') return { body: { id: '3', user_id: '6', user: { display_name: 'Ana' }, body: '<p>Her work</p>', attachments: [{ id: '55', display_name: 'ana.pdf' }] } };
     return assignment({ peer_reviews: true })(m, p);
@@ -212,23 +198,20 @@ test('peer reviews are the ones you owe, with the work, and the preview names th
   assert.match(list, /"student_id":\s*"6"/);
   assert.match(list, /ana\.pdf/);
   assert.match(text(await s.client.callTool({ name: 'submit_peer_review', arguments: { ...WORK, student_id: '6', comment: 'Nice' } })), /Ana[\s\S]*Lab report|Lab report[\s\S]*Ana/);
-  await s.close();
 });
 
-test('an ordinary event cannot be cancelled as if it were an appointment', async () => {
+test('an ordinary event cannot be cancelled as if it were an appointment', async (t) => {
   const calls = [];
-  const s = await connect({ calls, override: (m, p) => (m === 'GET' && p === '/calendar_events/5' ? { body: { id: '5', title: 'Dentist' } } : undefined) });
+  const s = await connect(t, { calls, override: (m, p) => (m === 'GET' && p === '/calendar_events/5' ? { body: { id: '5', title: 'Dentist' } } : undefined) });
   const r = await confirmed(s.client, 'cancel_reservation', { event_id: '5' });
   assert.ok(r.isError);
   assert.equal(sent(calls).length, 0);
-  await s.close();
 });
 
-test('the brief tells the truth about hidden grades, paper work and the late policy', async () => {
+test('the brief tells the truth about hidden grades, paper work and the late policy', async (t) => {
   const brief = async (more) => {
-    const s = await connect({ override: (m, p) => (/late_policy$/.test(p) ? { status: 401, body: { status: 'unauthorized' } } : assignment(more)(m, p)) });
+    const s = await connect(t, { override: (m, p) => (/late_policy$/.test(p) ? { status: 401, body: { status: 'unauthorized' } } : assignment(more)(m, p)) });
     const r = text(await s.client.callTool({ name: 'assignment_brief', arguments: WORK }));
-    await s.close();
     return r;
   };
   assert.match(await brief({ submission: { workflow_state: 'graded', score: null } }), /hasn't released the grade/);
@@ -238,8 +221,8 @@ test('the brief tells the truth about hidden grades, paper work and the late pol
   assert.match(await brief({ submission: { workflow_state: 'graded', score: 4, redo_request: true } }), /asked you to redo/);
 });
 
-test('find_recipients keeps to its limit, and topic and assignment lists carry the date without the full text', async () => {
-  const s = await connect({ override: (m, p) => (p === '/conversations/find_recipients' ? { body: Array.from({ length: 50 }, (_, i) => person(String(i), `P${i}`)) }
+test('find_recipients keeps to its limit, and topic and assignment lists carry the date without the full text', async (t) => {
+  const s = await connect(t, { override: (m, p) => (p === '/conversations/find_recipients' ? { body: Array.from({ length: 50 }, (_, i) => person(String(i), `P${i}`)) }
     : p === '/courses/1/discussion_topics' ? { body: [{ id: '2', title: 'Week 3', assignment: { due_at: '2027-02-01T04:59:00Z', points_possible: 5, description: 'LONG TEXT' } }] }
       : p === '/courses/1/assignments' ? { body: [{ id: '2', name: 'Essay', submission: { score: 5, body: 'MY WHOLE ESSAY' } }] } : undefined) });
   const show = async (name, args) => text(await s.client.callTool({ name, arguments: args }));
@@ -250,21 +233,19 @@ test('find_recipients keeps to its limit, and topic and assignment lists carry t
   const work = await show('list_assignments', { course_id: '1' });
   assert.match(work, /"score":\s*5/);
   assert.doesNotMatch(work, /MY WHOLE ESSAY/);
-  await s.close();
 });
 
-test('a thread Canvas is still preparing is read the slower way', async () => {
-  const s = await connect({ env: { CANVAS_MAX_RETRIES: '0' }, override: (m, p) => (p.endsWith('/view') ? { status: 503, body: {} }
+test('a thread Canvas is still preparing is read the slower way', async (t) => {
+  const s = await connect(t, { env: { CANVAS_MAX_RETRIES: '0' }, override: (m, p) => (p.endsWith('/view') ? { status: 503, body: {} }
     : p.endsWith('/entries') ? { body: [{ id: '10', user_id: '6', user_name: 'Ana', message: 'First', created_at: '2026-01-01T00:00:00Z', recent_replies: [{ id: '11', user_id: '7', user_name: 'Ben', message: 'Second', created_at: '2026-01-02T00:00:00Z' }] }] } : undefined) });
   const r = text(await s.client.callTool({ name: 'get_full_topic_view', arguments: { course_id: '1', topic_id: '2' } }));
   assert.match(r, /First[\s\S]*Ben[\s\S]*Second/);
-  await s.close();
 });
 
-test('rubric scores in a peer review go through the rubric, or nothing is sent', async () => {
+test('rubric scores in a peer review go through the rubric, or nothing is sent', async (t) => {
   for (const [associations, expected] of [[[{ id: '31', association_id: '2', association_type: 'Assignment' }], ['/courses/1/submissions', '/courses/1/rubric_associations/31/rubric_assessments']], [undefined, []]]) {
     const calls = [];
-    const s = await connect({ calls, override: (m, p) => (p === '/courses/1/rubrics/8' ? { body: { id: '8', associations } } : assignment({ rubric_settings: { id: '8' } })(m, p)) });
+    const s = await connect(t, { calls, override: (m, p) => (p === '/courses/1/rubrics/8' ? { body: { id: '8', associations } } : assignment({ rubric_settings: { id: '8' } })(m, p)) });
     const r = await confirmed(s.client, 'submit_peer_review', { ...WORK, student_id: '6', comment: 'Nice', rubric_assessment: { _1: { points: 4 } } });
     const posted = sent(calls);
     assert.equal(posted.length, expected.length, text(r));
@@ -273,11 +254,10 @@ test('rubric scores in a peer review go through the rubric, or nothing is sent',
       assert.deepEqual(scores.rubric_assessment, { user_id: '6', assessment_type: 'peer_review', criterion__1: { points: 4 } });
       assert.equal(posted.find((c) => c.method === 'PUT').body.rubric_assessment, undefined);
     } else assert.match(text(r), /on the Canvas page/);
-    await s.close();
   }
 });
 
-test('an attached assignment says where your work stands in the same words as the assignment brief', async () => {
+test('an attached assignment says where your work stands in the same words as the assignment brief', async (t) => {
   const cases = [
     [{ submission: { workflow_state: 'graded', score: 8, redo_request: true } }, /asked you to redo/],
     [{ submission: {}, submission_types: ['on_paper'] }, /handed in outside Canvas/],
@@ -289,12 +269,10 @@ test('an attached assignment says where your work stands in the same words as th
     [{}, /^not submitted yet$/],
   ];
   for (const [extra, want] of cases) {
-    const { client, close } = await connect({ override: (method, p) => (p === '/courses/1/assignments/2' ? { body: { id: '2', name: 'Essay', points_possible: 10, submission_types: ['online_upload'], ...extra } } : null) });
-    try {
-      const attached = (await client.readResource({ uri: 'canvas://courses/1/assignments/2' })).contents[0].text;
-      const brief = JSON.parse((await client.callTool({ name: 'assignment_brief', arguments: { course_id: '1', assignment_id: '2' } })).content[0].text);
-      assert.match(brief.your_status, want);
-      assert.equal(/Your status: (.*)/.exec(attached)[1], brief.your_status);
-    } finally { await close(); }
+    const { client } = await connect(t, { override: (method, p) => (p === '/courses/1/assignments/2' ? { body: { id: '2', name: 'Essay', points_possible: 10, submission_types: ['online_upload'], ...extra } } : null) });
+    const attached = (await client.readResource({ uri: 'canvas://courses/1/assignments/2' })).contents[0].text;
+    const brief = JSON.parse((await client.callTool({ name: 'assignment_brief', arguments: { course_id: '1', assignment_id: '2' } })).content[0].text);
+    assert.match(brief.your_status, want);
+    assert.equal(/Your status: (.*)/.exec(attached)[1], brief.your_status);
   }
 });

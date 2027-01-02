@@ -72,8 +72,8 @@ export function fakeFetch({ calls = [], override, teacher = false } = {}) {
   };
 }
 
-/** A server on the fake Canvas plus a connected in-memory client. */
-export async function connect({ env = {}, calls = [], override, clientCapabilities = {}, elicitation = true, onElicit, log, wrapFetch = (f) => f, teacher, serverOptions = {} } = {}) {
+/** A server on the fake Canvas plus a connected in-memory client, both gone when the test `t` ends. Without a test, call close(). */
+export async function connect(t, { env = {}, calls = [], override, clientCapabilities = {}, elicitation = true, onElicit, log, wrapFetch = (f) => f, teacher, serverOptions = {} } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canvas-mcp-test-'));
   const built = createCanvasServer({
     env: { CANVAS_API_TOKEN: 'test-token-123456', CANVAS_BASE_URL: BASE, CANVAS_DOWNLOAD_DIR: path.join(dir, 'downloads'), CANVAS_TIMEZONE: 'America/New_York', ...(typeof env === 'function' ? env(dir) : env) },
@@ -87,7 +87,9 @@ export async function connect({ env = {}, calls = [], override, clientCapabiliti
   }
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([built.server.connect(a), client.connect(b)]);
-  return { client, built, calls, dir, close: async () => { await client.close(); fs.rmSync(dir, { recursive: true, force: true }); } };
+  const close = async () => { await client.close(); fs.rmSync(dir, { recursive: true, force: true }); };
+  t?.after(close);
+  return { client, built, calls, dir, close };
 }
 
 /**
@@ -118,6 +120,28 @@ export async function start(t, env, { node = process.execPath, file = path.join(
   const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } });
   send({ method: 'notifications/initialized' });
   return { child, dir, rpc, init, noise };
+}
+
+/** All the text in a tool's answer. */
+export const text = (r) => (r.content || []).map((c) => c.text || '').join('\n');
+
+/** The data in a tool's answer, without the sentences that can stand above it. */
+export const json = (r) => JSON.parse(text(r).slice(text(r).search(/^[[{]/m)));
+
+/** One tool on a server of its own. `look` gets the server and the answer before it closes; the rest are options of connect(). */
+export async function run(override, name, args, { look = () => {}, ...options } = {}) {
+  const c = await connect(null, { override, ...options });
+  try { const r = await c.client.callTool({ name, arguments: args }); await look(c, r); return r; } finally { await c.close(); }
+}
+
+/** A valid PDF from its objects, with correct cross-reference offsets. */
+export function pdfOf(objects) {
+  let out = '%PDF-1.4\n';
+  const offsets = [];
+  objects.forEach((body, i) => { offsets.push(out.length); out += `${i + 1} 0 obj\n${body}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
+  return Buffer.from(`${out}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`, 'latin1');
 }
 
 /** The token a dry run hands back, for apps that can't ask the user themselves. */

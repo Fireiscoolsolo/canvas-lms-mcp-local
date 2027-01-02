@@ -3,25 +3,18 @@ import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 import { extractFileText, kindOf, officeXmlText } from '../../core/file-text.js';
 import { html2text } from '../../core/text.js';
-import { connect, BASE } from './fake-canvas.js';
+import { BASE, connect, json, pdfOf } from './fake-canvas.js';
 
-/** The smallest valid PDF with one line of text, with correct cross-reference offsets. */
+/** The smallest valid PDF with one line of text. */
 function tinyPdf(line) {
   const content = `BT /F1 18 Tf 20 100 Td (${line}) Tj ET`;
-  const objects = [
+  return pdfOf([
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 144] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
     `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-  ];
-  let out = '%PDF-1.4\n';
-  const offsets = [];
-  objects.forEach((body, i) => { offsets.push(out.length); out += `${i + 1} 0 obj\n${body}\nendobj\n`; });
-  const xref = out.length;
-  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
-  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return Buffer.from(out, 'latin1');
+  ]);
 }
 
 test('kindOf picks a reader from the name or content type', () => {
@@ -152,14 +145,12 @@ test('a Word table with a very wide row is read in a moment', () => {
   assert.ok(performance.now() - from < 3000, `took ${Math.round(performance.now() - from)} ms`);
 });
 
-test('a file that is one long row of spaces, or a very wide row of empty cells, is read in a moment', async () => {
-  const { client, close } = await connect({ override: (_m, p) => (p === '/files/7' ? { body: { id: '7', display_name: 'notes.txt', 'content-type': 'text/plain', size: 200001, url: `${BASE}/files/7/download` } } : p === '/files/7/download' || p.endsWith('/files/7/download') ? { body: `${' '.repeat(200000)}end  \t\r\n  two \t\nthree` } : null) });
-  try {
-    const from = performance.now();
-    const r = await client.callTool({ name: 'read_course_file', arguments: { file_id: '7', offset: 0 } });
-    assert.match(JSON.parse(r.content[0].text).text, /\nend  \t\r\n  two\nthree\n/);
-    assert.ok(performance.now() - from < 3000, `took ${Math.round(performance.now() - from)} ms`);
-  } finally { await close(); }
+test('a file that is one long row of spaces, or a very wide row of empty cells, is read in a moment', async (t) => {
+  const { client } = await connect(t, { override: (_m, p) => (p === '/files/7' ? { body: { id: '7', display_name: 'notes.txt', 'content-type': 'text/plain', size: 200001, url: `${BASE}/files/7/download` } } : p === '/files/7/download' || p.endsWith('/files/7/download') ? { body: `${' '.repeat(200000)}end  \t\r\n  two \t\nthree` } : null) });
+  const started = performance.now();
+  const row = await client.callTool({ name: 'read_course_file', arguments: { file_id: '7', offset: 0 } });
+  assert.match(json(row).text, /\nend  \t\r\n  two\nthree\n/);
+  assert.ok(performance.now() - started < 3000, `took ${Math.round(performance.now() - started)} ms`);
   const sheets = new JSZip();
   sheets.file('xl/workbook.xml', '<workbook><sheets><sheet name="Data" r:id="a"/></sheets></workbook>');
   sheets.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="a" Target="worksheets/sheet1.xml"/></Relationships>');

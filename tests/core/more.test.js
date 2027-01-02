@@ -13,58 +13,50 @@ const on = (table) => (m, p) => { const hit = table[`${m} ${p}`]; return hit ===
 const read = async (name, body) => (await extractFileText(Buffer.from(body), { name })).text;
 const zip = async (files) => { const z = new JSZip(); for (const [n, b] of Object.entries(files)) z.file(n, b); return z.generateAsync({ type: 'nodebuffer' }); };
 
-test('hints that only repeat the MCP defaults are left out, because every chat pays for them', async () => {
-  const { client, close } = await connect();
-  try {
-    for (const { name, annotations: a } of (await client.listTools()).tools) {
-      assert.equal(typeof a.readOnlyHint, 'boolean', name);
-      assert.ok(a.openWorldHint !== true && a.idempotentHint !== false, `${name} repeats a default`);
-    }
-  } finally { await close(); }
+test('hints that only repeat the MCP defaults are left out, because every chat pays for them', async (t) => {
+  const { client } = await connect(t);
+  for (const { name, annotations: a } of (await client.listTools()).tools) {
+    assert.equal(typeof a.readOnlyHint, 'boolean', name);
+    assert.ok(a.openWorldHint !== true && a.idempotentHint !== false, `${name} repeats a default`);
+  }
 });
 
-test('a group\'s discussion and pages can be read like a course\'s', async () => {
-  const { client, close } = await connect({ override: on({
+test('a group\'s discussion and pages can be read like a course\'s', async (t) => {
+  const { client } = await connect(t, { override: on({
     'GET /groups/7/discussion_topics/3': { id: 3, title: 'Who does what' },
     'GET /groups/7/discussion_topics/3/view': { view: [{ id: 1, user_id: 5, message: '<p>I take part two</p>', created_at: '2026-10-01T10:00:00Z' }], participants: [{ id: 5, display_name: 'Alex Example' }] },
     'GET /groups/7/pages/notes': { title: 'Notes', body: '<p>Meet on Friday</p>' },
   }) });
-  try {
-    assert.match(textOf(await client.callTool({ name: 'get_full_topic_view', arguments: { group_id: '7', topic_id: '3' } })), /I take part two/);
-    assert.match(textOf(await client.callTool({ name: 'get_page_content', arguments: { group_id: '7', page_url: 'notes' } })), /Meet on Friday/);
-    const neither = await client.callTool({ name: 'get_page_content', arguments: { page_url: 'notes' } });
-    assert.ok(neither.isError);
-    assert.match(textOf(neither), /course_id or group_id/);
-  } finally { await close(); }
+  assert.match(textOf(await client.callTool({ name: 'get_full_topic_view', arguments: { group_id: '7', topic_id: '3' } })), /I take part two/);
+  assert.match(textOf(await client.callTool({ name: 'get_page_content', arguments: { group_id: '7', page_url: 'notes' } })), /Meet on Friday/);
+  const neither = await client.callTool({ name: 'get_page_content', arguments: { page_url: 'notes' } });
+  assert.ok(neither.isError);
+  assert.match(textOf(neither), /course_id or group_id/);
 });
 
-test('without a page name, the course\'s home page is read', async () => {
-  const { client, close } = await connect({ override: on({ 'GET /courses/1/front_page': { title: 'Welcome', body: '<p>Week 6: read chapter 9</p>' } }) });
-  try { assert.match(textOf(await client.callTool({ name: 'get_page_content', arguments: { course_id: '1' } })), /read chapter 9/); } finally { await close(); }
+test('without a page name, the course\'s home page is read', async (t) => {
+  const { client } = await connect(t, { override: on({ 'GET /courses/1/front_page': { title: 'Welcome', body: '<p>Week 6: read chapter 9</p>' } }) });
+  assert.match(textOf(await client.callTool({ name: 'get_page_content', arguments: { course_id: '1' } })), /read chapter 9/);
 });
 
-test('the groups of a course you could join are listed with their size and whether they are open', async () => {
-  const { client, close } = await connect({ override: on({ 'GET /courses/1/groups': [{ id: 7, name: 'Lab group B', members_count: 3, max_membership: 4, join_level: 'parent_context_auto_join' }] }) });
-  try {
-    const text = textOf(await client.callTool({ name: 'list_my_groups', arguments: { course_id: '1' } }));
-    for (const part of ['Lab group B', '"members_count":3', '"max_membership":4', 'parent_context_auto_join']) assert.ok(text.replace(/": /g, '":').includes(part), part);
-  } finally { await close(); }
+test('the groups of a course you could join are listed with their size and whether they are open', async (t) => {
+  const { client } = await connect(t, { override: on({ 'GET /courses/1/groups': [{ id: 7, name: 'Lab group B', members_count: 3, max_membership: 4, join_level: 'parent_context_auto_join' }] }) });
+  const text = textOf(await client.callTool({ name: 'list_my_groups', arguments: { course_id: '1' } }));
+  for (const part of ['Lab group B', '"members_count":3', '"max_membership":4', 'parent_context_auto_join']) assert.ok(text.replace(/": /g, '":').includes(part), part);
 });
 
 const VTT = 'WEBVTT\n\n1\n00:00:01.000 --> 00:00:04.000\n<v Prof>Welcome back.\n\n2\n00:00:04.000 --> 00:00:08.000\nToday: osmosis.\n\n3\n01:02:10.000 --> 01:02:12.000\nSee you Friday.\n';
 
-test('captions become a transcript with a time every few minutes', async () => {
+test('captions become a transcript with a time every few minutes', async (t) => {
   assert.equal(captionText(VTT), '[0:00:01] Welcome back. Today: osmosis.\n[1:02:10] See you Friday.');
   assert.equal(captionText('1\r\n00:00:01,000 --> 00:00:02,000\r\nHola\r\n'), '[0:00:01] Hola');
   assert.equal(await read('lecture.vtt', VTT), captionText(VTT));
-  const { client, close } = await connect({ override: on({ 'GET /media_objects/m-1/media_tracks': [{ id: 1, locale: 'es', content: 'x' }, { id: 2, locale: 'en', content: VTT }] }) });
-  try {
-    const text = textOf(await client.callTool({ name: 'get_media_captions', arguments: { media_id: 'm-1', max_chars: 40 } }));
-    assert.match(text, /Welcome back/);
-    assert.doesNotMatch(text, /-->/);
-    assert.match(text, /"next_offset": ?40/);
-    assert.match(text, /"es"/, 'says which other languages there are');
-  } finally { await close(); }
+  const { client } = await connect(t, { override: on({ 'GET /media_objects/m-1/media_tracks': [{ id: 1, locale: 'es', content: 'x' }, { id: 2, locale: 'en', content: VTT }] }) });
+  const text = textOf(await client.callTool({ name: 'get_media_captions', arguments: { media_id: 'm-1', max_chars: 40 } }));
+  assert.match(text, /Welcome back/);
+  assert.doesNotMatch(text, /-->/);
+  assert.match(text, /"next_offset": ?40/);
+  assert.match(text, /"es"/, 'says which other languages there are');
 });
 
 test('notebooks, spreadsheets, RTF, OpenDocument and e-books are read', async () => {
@@ -101,19 +93,17 @@ test('a crafted spreadsheet full of unfinished cells is read in moments', async 
 const groups = () => [{ name: 'Labs', group_weight: 40, assignments: [{ id: 1, name: 'Lab 1', points_possible: 10, submission: { score: 5, workflow_state: 'graded' } }, { id: 2, name: 'Lab 2', points_possible: 10 }] },
   { name: 'Exams', group_weight: 60, assignments: [{ id: 3, name: 'Final', points_possible: 200 }] }];
 
-test('several pretend scores at once, by name or ID, in points or percent, without writing to Canvas', async () => {
+test('several pretend scores at once, by name or ID, in points or percent, without writing to Canvas', async (t) => {
   const { groups: pretend, used, unknown } = withScores(groups(), { 'lab 2': 10, 3: '85%', Quiz: 5 });
   assert.equal(calculateScenarios(pretend, { weighted: true }).current_percent, 81); // labs 15/20 = 75% of 40, final 85% of 60
   assert.deepEqual(used, ['Lab 2: 10 of 10', 'Final: 170 of 200']);
   assert.deepEqual(unknown, ['Quiz']);
   assert.equal(calculateScenarios(groups(), { weighted: true }).current_percent, 50, 'the real scores are untouched');
   const calls = [];
-  const { client, close } = await connect({ calls });
-  try {
-    const text = textOf(await client.callTool({ name: 'final_grade_scenarios', arguments: { course_id: '1', scores: { Exam: 90 } } }));
-    assert.match(text, /Exam: 90 of 100/);
-    assert.ok(calls.every((c) => c.method === 'GET'));
-  } finally { await close(); }
+  const { client } = await connect(t, { calls });
+  const text = textOf(await client.callTool({ name: 'final_grade_scenarios', arguments: { course_id: '1', scores: { Exam: 90 } } }));
+  assert.match(text, /Exam: 90 of 100/);
+  assert.ok(calls.every((c) => c.method === 'GET'));
 });
 
 test('GPA: earlier terms, a course left out, and a school\'s own points', () => {
@@ -125,37 +115,33 @@ test('GPA: earlier terms, a course left out, and a school\'s own points', () => 
   assert.match(r.scale, /your school's points/);
 });
 
-test('planning again replaces the study blocks made before, and nothing else', async () => {
+test('planning again replaces the study blocks made before, and nothing else', async (t) => {
   const calls = [];
   const mark = 'Study block planned with your AI assistant.';
-  const { client, close } = await connect({ calls, override: on({ 'GET /calendar_events': [{ id: 11, title: 'Study: HW', description: `<p>${mark}</p>`, start_at: '2030-01-01T10:00:00Z' }, { id: 12, title: 'Dentist', description: 'my own', start_at: '2030-01-02T10:00:00Z' }] }) });
-  try {
-    const args = { blocks: [], replace: true };
-    const first = await client.callTool({ name: 'schedule_study_plan', arguments: args });
-    assert.match(textOf(first), /Study: HW/);
-    assert.doesNotMatch(textOf(first), /Dentist/);
-    assert.equal(calls.filter((c) => c.method === 'DELETE').length, 0);
-    await confirmed(client, 'schedule_study_plan', args);
-    assert.deepEqual(calls.filter((c) => c.method === 'DELETE').map((c) => c.path), ['/calendar_events/11']);
-    const nothing = await client.callTool({ name: 'schedule_study_plan', arguments: { blocks: [] } });
-    assert.ok(nothing.isError);
-  } finally { await close(); }
+  const { client } = await connect(t, { calls, override: on({ 'GET /calendar_events': [{ id: 11, title: 'Study: HW', description: `<p>${mark}</p>`, start_at: '2030-01-01T10:00:00Z' }, { id: 12, title: 'Dentist', description: 'my own', start_at: '2030-01-02T10:00:00Z' }] }) });
+  const args = { blocks: [], replace: true };
+  const first = await client.callTool({ name: 'schedule_study_plan', arguments: args });
+  assert.match(textOf(first), /Study: HW/);
+  assert.doesNotMatch(textOf(first), /Dentist/);
+  assert.equal(calls.filter((c) => c.method === 'DELETE').length, 0);
+  await confirmed(client, 'schedule_study_plan', args);
+  assert.deepEqual(calls.filter((c) => c.method === 'DELETE').map((c) => c.path), ['/calendar_events/11']);
+  const nothing = await client.callTool({ name: 'schedule_study_plan', arguments: { blocks: [] } });
+  assert.ok(nothing.isError);
 });
 
-test('prompts for exams, flashcards, lectures, discussions, falling behind, a new term, group work, reviews and parents', async () => {
-  const { client, close } = await connect();
-  try {
-    const { prompts } = await client.listPrompts();
-    for (const name of ['when_are_my_exams', 'make_flashcards', 'summarize_lecture', 'help_me_reply', 'where_do_i_start', 'start_of_term', 'group_project', 'peer_review', 'summary_for_parent']) {
-      const p = prompts.find((x) => x.name === name);
-      assert.ok(p?.title && p?.description, name);
-    }
-    for (const p of prompts) {
-      const args = Object.fromEntries((p.arguments || []).filter((a) => a.required).map((a) => [a.name, 'x']));
-      const text = (await client.getPrompt({ name: p.name, arguments: args })).messages[0].content.text;
-      assert.match(text, /language I write in/, `${p.name} answers in the student's language`);
-    }
-    const reply = (await client.getPrompt({ name: 'help_me_reply', arguments: { course: 'History', topic: 'Week 3' } })).messages[0].content.text;
-    assert.match(reply, /let me write/i);
-  } finally { await close(); }
+test('prompts for exams, flashcards, lectures, discussions, falling behind, a new term, group work, reviews and parents', async (t) => {
+  const { client } = await connect(t);
+  const { prompts } = await client.listPrompts();
+  for (const name of ['when_are_my_exams', 'make_flashcards', 'summarize_lecture', 'help_me_reply', 'where_do_i_start', 'start_of_term', 'group_project', 'peer_review', 'summary_for_parent']) {
+    const p = prompts.find((x) => x.name === name);
+    assert.ok(p?.title && p?.description, name);
+  }
+  for (const p of prompts) {
+    const args = Object.fromEntries((p.arguments || []).filter((a) => a.required).map((a) => [a.name, 'x']));
+    const text = (await client.getPrompt({ name: p.name, arguments: args })).messages[0].content.text;
+    assert.match(text, /language I write in/, `${p.name} answers in the student's language`);
+  }
+  const reply = (await client.getPrompt({ name: 'help_me_reply', arguments: { course: 'History', topic: 'Week 3' } })).messages[0].content.text;
+  assert.match(reply, /let me write/i);
 });

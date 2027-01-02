@@ -4,12 +4,10 @@ import test from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { BASE, connect, confirmed, sample } from './fake-canvas.js';
+import { BASE, confirmed, connect, json, run, sample, text } from './fake-canvas.js';
 import { explainStatus } from '../../core/canvas-client.js';
 import { findByName } from '../../core/text.js';
 
-const text = (r) => r.content[0].text;
-const json = (r) => JSON.parse(text(r).slice(text(r).search(/^[[{]/m)));
 const inDays = (n) => new Date(Date.now() + n * 86400000).toISOString();
 const COURSES = [
   { ...sample('11'), name: 'Biology 101', course_code: 'BIO-101' },
@@ -18,10 +16,6 @@ const COURSES = [
   { ...sample('14'), name: 'Week 16 Seminar', course_code: 'SEM' },
 ];
 const courses = (m, p) => (m === 'GET' && p === '/courses' ? { body: COURSES } : null);
-const run = async (override, name, args, { look = () => {}, ...options } = {}) => {
-  const c = await connect({ override, ...options });
-  try { const r = await c.client.callTool({ name, arguments: args }); await look(c, r); return r; } finally { await c.close(); }
-};
 
 test('names are matched whole first, then word by word, then by how they start', () => {
   const rows = COURSES.map((c) => ({ id: c.id, names: [c.name, c.course_code] }));
@@ -79,25 +73,21 @@ test('a page from a school filter is not called a Canvas refusal', () => {
   assert.match(explainStatus(403, 'https://c.edu/api/v1/courses', '{"message":"no"}'), /account isn't allowed/);
 });
 
-test('Claude Code is told that long reading tools may answer at length', async () => {
-  const c = await connect({ env: { CANVAS_MAX_RESPONSE_CHARS: '90000' } });
-  try {
-    const { tools } = await c.client.listTools();
-    const marked = tools.filter((t) => t._meta?.['anthropic/maxResultSizeChars']);
-    for (const name of ['read_course_file', 'get_page_content', 'assignment_brief', 'get_media_captions', 'get_full_topic_view']) assert.ok(marked.some((t) => t.name === name), name);
-    assert.ok(marked.every((t) => t._meta['anthropic/maxResultSizeChars'] === 90000));
-    assert.ok(marked.length < 15, 'only the ones that need it');
-  } finally { await c.close(); }
+test('Claude Code is told that long reading tools may answer at length', async (t) => {
+  const c = await connect(t, { env: { CANVAS_MAX_RESPONSE_CHARS: '90000' } });
+  const { tools } = await c.client.listTools();
+  const marked = tools.filter((t) => t._meta?.['anthropic/maxResultSizeChars']);
+  for (const name of ['read_course_file', 'get_page_content', 'assignment_brief', 'get_media_captions', 'get_full_topic_view']) assert.ok(marked.some((t) => t.name === name), name);
+  assert.ok(marked.every((t) => t._meta['anthropic/maxResultSizeChars'] === 90000));
+  assert.ok(marked.length < 15, 'only the ones that need it');
 });
 
-test('descriptions warn about what a student could not know', async () => {
-  const c = await connect();
-  try {
-    const about = Object.fromEntries((await c.client.listTools()).tools.map((t) => [t.name, t.description]));
-    assert.match(about.list_upcoming_events, /7 days|a week/);
-    for (const n of ['get_my_quiz_submission', 'list_my_quiz_submissions']) assert.match(about[n], /time (has )?r[ua]n out/);
-    assert.match(about.get_calendar_feed_url, /private/i);
-  } finally { await c.close(); }
+test('descriptions warn about what a student could not know', async (t) => {
+  const c = await connect(t);
+  const about = Object.fromEntries((await c.client.listTools()).tools.map((t) => [t.name, t.description]));
+  assert.match(about.list_upcoming_events, /7 days|a week/);
+  for (const n of ['get_my_quiz_submission', 'list_my_quiz_submissions']) assert.match(about[n], /time (has )?r[ua]n out/);
+  assert.match(about.get_calendar_feed_url, /private/i);
   const link = await run(null, 'get_calendar_feed_url', {});
   assert.match(text(link), /new token/);
 });
@@ -130,12 +120,12 @@ test('both dates of a discussion with two parts are shown', async () => {
   assert.deepEqual(up.map((i) => i.title), ['Debate (first post)', 'Debate (replies to classmates)']);
 });
 
-test('"marked done" is read back from Canvas', async () => {
+test('"marked done" is read back from Canvas', async (t) => {
   const args = { course_id: '1', module_id: '2', item_id: '3' };
   const item = (requirement) => (m, p) => (m === 'GET' && /items\/3$/.test(p) ? { body: { id: '3', title: 'Read chapter 4', type: 'Page', completion_requirement: requirement } } : null);
   const mark = async (requirement, name = 'mark_module_item_done') => {
-    const c = await connect({ override: item(requirement) });
-    try { return text(await confirmed(c.client, name, args)); } finally { await c.close(); }
+    const c = await connect(t, { override: item(requirement) });
+    return text(await confirmed(c.client, name, args));
   };
   assert.match(await mark({ type: 'must_mark_done', completed: true }), /shows it as done/);
   assert.match(await mark({ type: 'must_mark_done', completed: false }), /still.*not done/);
@@ -230,15 +220,13 @@ test('a whole module is read in one go, by part of its name', async () => {
   assert.match(text(await run(moduleCanvas, 'read_module', { course_id: '1', module: 'Unit 9' })), /No module.*Unit 9.*Week 6: Cells/s);
 });
 
-test('a long module comes in parts, and its files are fetched once', async () => {
-  const c = await connect({ override: moduleCanvas });
-  try {
-    const part = async (offset) => json(await c.client.callTool({ name: 'read_module', arguments: { course_id: '1', module: '61', offset, max_chars: 100 } }));
-    const first = await part(0);
-    assert.equal(first.next_offset, 100);
-    assert.equal((await part(100)).offset, 100);
-    assert.equal(c.calls.filter((x) => /download/.test(x.path)).length, 1);
-  } finally { await c.close(); }
+test('a long module comes in parts, and its files are fetched once', async (t) => {
+  const c = await connect(t, { override: moduleCanvas });
+  const part = async (offset) => json(await c.client.callTool({ name: 'read_module', arguments: { course_id: '1', module: '61', offset, max_chars: 100 } }));
+  const first = await part(0);
+  assert.equal(first.next_offset, 100);
+  assert.equal((await part(100)).offset, 100);
+  assert.equal(c.calls.filter((x) => /download/.test(x.path)).length, 1);
 });
 
 const refused = { status: 403, body: { status: 'unauthorized', errors: [{ message: 'user not authorized' }] } };
@@ -305,20 +293,18 @@ test('the next free office-hour slots come with the ID that books them', async (
   assert.match(r.how_to_reach_them, /reserve_appointment_slot/);
 });
 
-test('what\'s new says when a teacher changed a due date, the points or the instructions', async () => {
+test('what\'s new says when a teacher changed a due date, the points or the instructions', async (t) => {
   let asg = { id: '5', name: 'Essay', due_at: inDays(5), points_possible: 10, description: '<p>Two pages.</p>' };
-  const c = await connect({ override: (m, p) => (p === '/courses' ? { body: [COURSES[0]] } : p === '/courses/11/assignments' ? { body: [asg] } : /activity_stream$/.test(p) ? { body: [] } : null) });
-  try {
-    const check = async (args = {}) => { c.built.canvas.cache.clear(); return json(await c.client.callTool({ name: 'diff_since_last_check', arguments: args })); };
-    assert.equal((await check()).changed_assignments, undefined, 'nothing to compare with the first time');
-    assert.equal((await check()).changed_assignments, undefined);
-    asg = { ...asg, due_at: inDays(2), points_possible: 20, description: '<p>Three pages.</p>' };
-    const [changed] = (await check()).changed_assignments;
-    assert.equal(changed.assignment, 'Essay');
-    assert.equal(changed.changes.length, 3);
-    assert.match(changed.changes.join(' '), /due.*→.*points.*10.*20.*instructions/s);
-    assert.equal((await check()).changed_assignments, undefined, 'told once');
-  } finally { await c.close(); }
+  const c = await connect(t, { override: (m, p) => (p === '/courses' ? { body: [COURSES[0]] } : p === '/courses/11/assignments' ? { body: [asg] } : /activity_stream$/.test(p) ? { body: [] } : null) });
+  const check = async (args = {}) => { c.built.canvas.cache.clear(); return json(await c.client.callTool({ name: 'diff_since_last_check', arguments: args })); };
+  assert.equal((await check()).changed_assignments, undefined, 'nothing to compare with the first time');
+  assert.equal((await check()).changed_assignments, undefined);
+  asg = { ...asg, due_at: inDays(2), points_possible: 20, description: '<p>Three pages.</p>' };
+  const [changed] = (await check()).changed_assignments;
+  assert.equal(changed.assignment, 'Essay');
+  assert.equal(changed.changes.length, 3);
+  assert.match(changed.changes.join(' '), /due.*→.*points.*10.*20.*instructions/s);
+  assert.equal((await check()).changed_assignments, undefined, 'told once');
 });
 
 test('a course can be kept as one page: instructions, your own work, comments and pages', async () => {

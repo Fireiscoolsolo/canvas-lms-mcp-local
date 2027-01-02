@@ -30,26 +30,22 @@ const SAID = {
   'lecture recording transcript': ['get_media_captions'],
 };
 
-test('the words students use find the right tool among the first five', async () => {
-  const { client, close } = await connect();
-  try {
-    const wrong = [];
-    for (const [query, wanted] of Object.entries(SAID)) {
-      const r = JSON.parse((await client.callTool({ name: 'search_tools', arguments: { query } })).content[0].text);
-      const first = (r.tools || []).slice(0, 5).map((t) => t.name);
-      if (!wanted.some((w) => first.includes(w))) wrong.push(`${query}: ${first.join(', ') || 'nothing'}`);
-    }
-    assert.deepEqual(wrong, []);
-  } finally { await close(); }
+test('the words students use find the right tool among the first five', async (t) => {
+  const { client } = await connect(t);
+  const wrong = [];
+  for (const [query, wanted] of Object.entries(SAID)) {
+    const r = JSON.parse((await client.callTool({ name: 'search_tools', arguments: { query } })).content[0].text);
+    const first = (r.tools || []).slice(0, 5).map((t) => t.name);
+    if (!wanted.some((w) => first.includes(w))) wrong.push(`${query}: ${first.join(', ') || 'nothing'}`);
+  }
+  assert.deepEqual(wrong, []);
 });
 
 // An app's own search sees names and descriptions only, not the synonyms search_tools knows.
-test('everyday words are in the descriptions themselves', async () => {
-  const { client, close } = await connect();
-  try {
-    const about = (await client.listTools()).tools.map((t) => `${t.name} ${t.description}`.toLowerCase());
-    for (const word of ['homework', 'essay', 'exam', 'midterm', 'professor', 'teacher', 'slides', 'textbook', 'schedule', 'office hours', 'zoom', 'classmates', 'reminder', 'transcript', 'plagiarism', 'hand in', 'feedback', 'lecture']) {
-      assert.ok(about.some((d) => d.includes(word)), `no description says "${word}"`);
-    }
-  } finally { await close(); }
+test('everyday words are in the descriptions themselves', async (t) => {
+  const { client } = await connect(t);
+  const about = (await client.listTools()).tools.map((t) => `${t.name} ${t.description}`.toLowerCase());
+  for (const word of ['homework', 'essay', 'exam', 'midterm', 'professor', 'teacher', 'slides', 'textbook', 'schedule', 'office hours', 'zoom', 'classmates', 'reminder', 'transcript', 'plagiarism', 'hand in', 'feedback', 'lecture']) {
+    assert.ok(about.some((d) => d.includes(word)), `no description says "${word}"`);
+  }
 });

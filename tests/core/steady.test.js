@@ -7,9 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { CanvasClient, networkError } from '../../core/canvas-client.js';
 import { readConfig, resolveToken } from '../../core/config.js';
-import { connect, BASE } from './fake-canvas.js';
-
-const text = (r) => r.content?.map((c) => c.text || '').join('\n') || '';
+import { BASE, connect, text } from './fake-canvas.js';
 
 const client = (fetchImpl, more = {}) => new CanvasClient({ api: `${BASE}/api/v1`, base: BASE, token: 't', ttl: 60000, fetchImpl, ...more });
 const json = (body) => new Response(JSON.stringify(body), { status: 200 });
@@ -73,18 +71,17 @@ test('a token with a line break, a space or an odd character is refused without 
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('the token never shows up in an error', async () => {
-  const { client: app, close } = await connect({ override: () => ({ error: new TypeError('Headers.append: "Bearer test-token-123456" is an invalid header value.') }) });
+test('the token never shows up in an error', async (t) => {
+  const { client: app } = await connect(t, { override: () => ({ error: new TypeError('Headers.append: "Bearer test-token-123456" is an invalid header value.') }) });
   const r = await app.callTool({ name: 'whoami', arguments: {} });
   assert.equal(r.isError, true);
   assert.ok(!JSON.stringify(r).includes('test-token-123456'));
-  await close();
 });
 
-test('files that hold this server\'s token or other sign-ins are never uploaded, but a Keynote deck is', async () => {
+test('files that hold this server\'s token or other sign-ins are never uploaded, but a Keynote deck is', async (t) => {
   const calls = [];
   const override = (m, p) => (m === 'POST' && /\/files$/.test(p) ? { body: { upload_url: 'https://storage.example.net/up', upload_params: {} } } : null);
-  const { client: app, dir, close } = await connect({ calls, override, env: (d) => ({ CANVAS_API_TOKEN: '', CANVAS_API_TOKEN_FILE: (fs.writeFileSync(path.join(d, 'my canvas.txt'), 'test-token-123456'), path.join(d, 'my canvas.txt')) }) });
+  const { client: app, dir } = await connect(t, { calls, override, env: (d) => ({ CANVAS_API_TOKEN: '', CANVAS_API_TOKEN_FILE: (fs.writeFileSync(path.join(d, 'my canvas.txt'), 'test-token-123456'), path.join(d, 'my canvas.txt')) }) });
   const upload = async (...rel) => {
     const f = path.join(dir, ...rel);
     fs.mkdirSync(path.dirname(f), { recursive: true });
@@ -97,7 +94,6 @@ test('files that hold this server\'s token or other sign-ins are never uploaded,
     assert.match(await upload(...rel), /Refused/, rel.join('/'));
   }
   assert.doesNotMatch(await upload('talk.key'), /Refused/);
-  await close();
 });
 
 test('the download folder understands ~, and a relative one stays next to the usual place', () => {
@@ -107,19 +103,18 @@ test('the download folder understands ~, and a relative one stays next to the us
   assert.equal(env('School'), path.join(os.homedir(), 'Downloads', 'School'));
 });
 
-test('an argument the tool doesn\'t have is named in the answer', async () => {
-  const { client: app, close } = await connect();
+test('an argument the tool doesn\'t have is named in the answer', async (t) => {
+  const { client: app } = await connect(t);
   const r = text(await app.callTool({ name: 'list_assignments', arguments: { course_id: '1', status: 'missing', due_before: '2026-12-31' } }));
   assert.match(r, /list_assignments has no "status" or "due_before"/);
   assert.match(r, /ignored/);
   assert.doesNotMatch(text(await app.callTool({ name: 'list_assignments', arguments: { course_id: '1' } })), /ignored/);
   const { tools } = await app.listTools();
   assert.equal(tools.find((t) => t.name === 'list_assignments').inputSchema.properties.status, undefined);
-  await close();
 });
 
-test('search_tools understands ordinary phrases', async () => {
-  const { client: app, close } = await connect();
+test('search_tools understands ordinary phrases', async (t) => {
+  const { client: app } = await connect(t);
   const find = async (query) => JSON.parse(text(await app.callTool({ name: 'search_tools', arguments: { query } }))).tools.map((t) => t.name);
   for (const [phrase, tool] of [['submit assignment', 'submit_assignment_text'], ['upload file', 'upload_to_my_files'], ['send a message', 'send_message'], ['read pdf', 'read_course_file'], ['missing assignments', 'list_missing_submissions'],
     ['reply to discussion', 'reply_to_entry'], ['unread messages', 'get_unread_conversation_count'], ['turn in', 'submit_assignment_text'], ['group project', 'list_my_groups'], ['late work', 'list_missing_submissions'], ['teacher email', 'send_message']]) {
@@ -128,5 +123,4 @@ test('search_tools understands ordinary phrases', async () => {
   }
   assert.deepEqual(await find('zzzz'), []);
   assert.equal((await find('whoami'))[0], 'whoami');
-  await close();
 });
