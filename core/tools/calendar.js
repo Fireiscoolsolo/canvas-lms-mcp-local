@@ -30,8 +30,8 @@ export default function register(ctx) {
   get({ name: 'list_appointment_groups', group: I, path: '/appointment_groups', schema: { scope: z.enum(['reservable', 'manageable']).optional(), include_past: z.boolean().optional() }, params: (a) => ({ scope: a.scope || 'reservable', include_past_appointments: a.include_past, include: ['appointments', 'child_events'] }), paginate: true });
   get({ name: 'get_appointment_group', group: I, path: (a) => `/appointment_groups/${a.group_id}`, schema: { group_id: ID }, params: () => ({ include: ['appointments', 'child_events'] }) });
   const reserveSlot = async (a) => ok(await canvas.post(`/calendar_events/${a.appointment_id}/reservations`, { comments: a.comments }), 'Reserved.');
-  reserveSlot.preview = async (a) => { const e = await canvas.get(`/calendar_events/${a.appointment_id}`); return { action: 'RESERVE an appointment slot', title: e.title, start_at: e.start_at, start_local: localize(e.start_at), end_at: e.end_at, location: e.location_name, available_slots: e.available_slots, comments: a.comments || null }; };
-  tool({ name: 'reserve_appointment_slot', group: I, write: true, confirm: true, schema: { appointment_id: ID.describe('Time slot ID from get_appointment_group'), comments: z.string().optional() }, handler: reserveSlot });
+  const reserveSlotPreview = async (a) => { const e = await canvas.get(`/calendar_events/${a.appointment_id}`); return { action: 'RESERVE an appointment slot', title: e.title, start_at: e.start_at, start_local: localize(e.start_at), end_at: e.end_at, location: e.location_name, available_slots: e.available_slots, comments: a.comments || null }; };
+  tool({ name: 'reserve_appointment_slot', group: I, write: true, confirm: true, schema: { appointment_id: ID.describe('Time slot ID from get_appointment_group'), comments: z.string().optional() }, preview: reserveSlotPreview, handler: reserveSlot });
   const isReservation = (e) => Boolean(e.own_reservation || e.appointment_group_id);
   /** Canvas deletes whatever event it is given, so an ordinary event must never pass for a reservation. */
   const reservation = async (id) => {

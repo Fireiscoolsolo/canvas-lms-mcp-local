@@ -80,7 +80,7 @@ export default function register(ctx) {
     const r = await canvas.put(`/users/self/communication_channels/${a.channel_id}/notification_preference_categories/${encodeURIComponent(a.category)}`, { notification_preferences: { frequency: a.frequency } });
     return ok(r, `Canvas will now notify you ${a.frequency === 'never' ? 'never' : a.frequency} about "${a.category}" on this channel.`);
   };
-  updatePref.preview = async (a) => {
+  const updatePrefPreview = async (a) => {
     const current = await canvas.get(`/users/self/communication_channels/${a.channel_id}/notification_preferences`).catch(() => null);
     const prefs = (current?.notification_preferences || []).filter((p) => p.category === a.category || String(p.category || '').replace(/\s+/g, '_') === a.category);
     return { action: 'Change how often Canvas notifies you', channel_id: a.channel_id, category: a.category, from: [...new Set(prefs.map((p) => p.frequency))].join(', ') || 'unknown', to: a.frequency, visible_to: 'only you' };
@@ -93,6 +93,7 @@ export default function register(ctx) {
       category: z.string().describe('Category name from list_notification_categories, e.g. "due_date", "grading", "announcement", "conversation_message".'),
       frequency: z.enum(PREF_FREQ).describe('"immediately", "daily", "weekly" or "never".'),
     },
+    preview: updatePrefPreview,
     handler: updatePref,
   });
 

@@ -51,7 +51,7 @@ export default function register(ctx) {
     return { recipients: out.map(({ people: _n, ...r }) => r), total: out.reduce((n, r) => n + r.people, 0) };
   }
 
-  sendMsg.preview = async (a) => {
+  const sendMsgPreview = async (a) => {
     const { recipients, total } = await whoGets(a.recipients);
     const course = a.course_id ? await canvas.get(`/courses/${a.course_id}`, null, { ttl: 600000 }).catch(() => null) : null;
     return omitEmpty({
@@ -62,11 +62,11 @@ export default function register(ctx) {
       subject: a.subject, course: course?.name || a.course_id, body: a.body, warning: 'This is delivered to real people and cannot be unsent.',
     });
   };
-  tool({ name: 'send_message', group: H, write: true, confirm: true, schema: { recipients: z.array(z.string()).describe('Canvas user IDs from find_recipients'), subject: z.string(), body: z.string(), course_id: z.string().optional().describe('Course context, recommended'), separate_threads: z.boolean().optional().describe('Send individually rather than as a group thread') }, handler: sendMsg });
+  tool({ name: 'send_message', group: H, write: true, confirm: true, schema: { recipients: z.array(z.string()).describe('Canvas user IDs from find_recipients'), subject: z.string(), body: z.string(), course_id: z.string().optional().describe('Course context, recommended'), separate_threads: z.boolean().optional().describe('Send individually rather than as a group thread') }, preview: sendMsgPreview, handler: sendMsg });
 
   const replyMsg = async (a) => { assertClean(a.body, 'reply body'); return ok(await canvas.post(`/conversations/${a.conversation_id}/add_message`, { body: a.body, included_messages: a.included_message_ids }), 'Reply sent.'); };
-  replyMsg.preview = async (a) => { const c = await canvas.get(`/conversations/${a.conversation_id}`, { auto_mark_as_read: 0 }, { ttl: 0 }); return { action: 'REPLY in an existing Inbox thread', subject: c.subject, participants: (c.participants || []).map((p) => p.name), body: a.body, warning: 'Delivered to real people; cannot be unsent.' }; };
-  tool({ name: 'reply_to_conversation', group: H, write: true, confirm: true, schema: { conversation_id: ID, body: z.string(), included_message_ids: z.array(z.string()).optional() }, handler: replyMsg });
+  const replyMsgPreview = async (a) => { const c = await canvas.get(`/conversations/${a.conversation_id}`, { auto_mark_as_read: 0 }, { ttl: 0 }); return { action: 'REPLY in an existing Inbox thread', subject: c.subject, participants: (c.participants || []).map((p) => p.name), body: a.body, warning: 'Delivered to real people; cannot be unsent.' }; };
+  tool({ name: 'reply_to_conversation', group: H, write: true, confirm: true, schema: { conversation_id: ID, body: z.string(), included_message_ids: z.array(z.string()).optional() }, preview: replyMsgPreview, handler: replyMsg });
 
   get({ name: 'find_recipients', group: H, path: '/conversations/find_recipients', schema: { search: z.string().describe('Name fragment'), course_id: z.string().optional(), limit: LIMIT }, params: (a) => ({ search: a.search, context: a.course_id ? `course_${a.course_id}` : undefined, synthetic_contexts: 1 }), paginate: true });
   tool({

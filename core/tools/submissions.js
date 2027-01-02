@@ -108,15 +108,15 @@ export default function register(ctx) {
     await assignmentPreview(a, { type: 'online_text_entry' });
     return handIn(a, { submission_type: 'online_text_entry', body: textToHtml(a.body) });
   };
-  submitText.preview = async (a) => ({ ...(await assignmentPreview(a, { type: 'online_text_entry' })), submission_type: 'online_text_entry', words: words(a.body), text: String(a.body || ''), note_to_teacher: a.comment });
-  tool({ name: 'submit_assignment_text', group: D, write: true, confirm: true, schema: { course_id: COURSE, assignment_id: ID, body: z.string().describe('The submission text. Plain text keeps its paragraphs; HTML is allowed.'), comment: NOTE }, handler: submitText });
+  const submitTextPreview = async (a) => ({ ...(await assignmentPreview(a, { type: 'online_text_entry' })), submission_type: 'online_text_entry', words: words(a.body), text: String(a.body || ''), note_to_teacher: a.comment });
+  tool({ name: 'submit_assignment_text', group: D, write: true, confirm: true, schema: { course_id: COURSE, assignment_id: ID, body: z.string().describe('The submission text. Plain text keeps its paragraphs; HTML is allowed.'), comment: NOTE }, preview: submitTextPreview, handler: submitText });
 
   const submitUrl = async (a) => {
     await assignmentPreview(a, { type: 'online_url' });
     return handIn(a, { submission_type: 'online_url', url: a.url });
   };
-  submitUrl.preview = async (a) => ({ ...(await assignmentPreview(a, { type: 'online_url' })), submission_type: 'online_url', url: a.url, note_to_teacher: a.comment });
-  tool({ name: 'submit_assignment_url', group: D, write: true, confirm: true, schema: { course_id: COURSE, assignment_id: ID, url: z.string(), comment: NOTE }, handler: submitUrl });
+  const submitUrlPreview = async (a) => ({ ...(await assignmentPreview(a, { type: 'online_url' })), submission_type: 'online_url', url: a.url, note_to_teacher: a.comment });
+  tool({ name: 'submit_assignment_url', group: D, write: true, confirm: true, schema: { course_id: COURSE, assignment_id: ID, url: z.string(), comment: NOTE }, preview: submitUrlPreview, handler: submitUrl });
 
   /** The files of one submission: on this computer, or already uploaded to Canvas. */
   const filesFor = async (a) => {
@@ -146,7 +146,7 @@ export default function register(ctx) {
       return (r.text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length || undefined;
     } catch { return undefined; }
   };
-  submitFile.preview = async (a) => {
+  const submitFilePreview = async (a) => {
     const { local, uploaded, names } = await filesFor(a);
     const onDisk = [];
     for (const f of local) { const p = filePreview(f); onDisk.push(omitEmpty({ name: path.basename(f), ...p, words: await wordsIn(p.file_path) })); }
@@ -165,6 +165,7 @@ export default function register(ctx) {
       file_ids: z.array(z.string()).max(20).optional().describe('Files already in Canvas, such as the file_id from upload_submission_file.'),
       comment: NOTE,
     },
+    preview: submitFilePreview,
     handler: submitFile,
   });
 
@@ -175,8 +176,8 @@ export default function register(ctx) {
     const r = await canvas.put(`/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/self`, { comment: { text_comment: a.comment, file_ids: a.file_ids } });
     return ok(pick(r, ['id', 'submission_comments']), 'Comment posted.');
   };
-  postComment.preview = async (a) => ({ ...(await assignmentPreview(a)), action: 'POST a comment your teacher can see', comment: a.comment, attached_file_ids: a.file_ids });
-  tool({ name: 'post_submission_comment', group: D, write: true, confirm: true, schema: { course_id: COURSE, assignment_id: ID, comment: z.string(), file_ids: z.array(z.string()).optional() }, handler: postComment });
+  const postCommentPreview = async (a) => ({ ...(await assignmentPreview(a)), action: 'POST a comment your teacher can see', comment: a.comment, attached_file_ids: a.file_ids });
+  tool({ name: 'post_submission_comment', group: D, write: true, confirm: true, schema: { course_id: COURSE, assignment_id: ID, comment: z.string(), file_ids: z.array(z.string()).optional() }, preview: postCommentPreview, handler: postComment });
 
   tool({ name: 'upload_comment_attachment', group: D, write: true, confirm: true, preview: async (a) => ({ action: 'UPLOAD this file to attach to a submission comment', ...filePreview(a.file_path) }), schema: { course_id: COURSE, assignment_id: ID, file_path: z.string() }, handler: async (a) => ok(pick(await uploadFile(`/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/self/comments/files`, a.file_path), ['id', 'filename', 'size', 'url'])) });
 
@@ -196,10 +197,10 @@ export default function register(ctx) {
     await assignmentPreview(a, { type: 'student_annotation' });
     return handIn(a, { submission_type: 'student_annotation', annotatable_attachment_id: asg.annotatable_attachment_id });
   };
-  submitAnnotation.preview = async (a) => {
+  const submitAnnotationPreview = async (a) => {
     const asg = await canvas.get(`/courses/${a.course_id}/assignments/${a.assignment_id}`);
     if (!asg.annotatable_attachment_id) throw new CanvasError('This assignment is not a student-annotation assignment.');
     return omitEmpty({ ...(await assignmentPreview(a, { type: 'student_annotation' })), submission_type: 'student_annotation', document_to_annotate: `file ${asg.annotatable_attachment_id}`, note_to_teacher: a.comment, reminder: 'Make your notes on the document in Canvas first; this hands in what you have marked up so far.' });
   };
-  tool({ name: 'submit_annotation_assignment', group: D, write: true, confirm: true, description: 'Hand in a student-annotation assignment (where you mark up a document inside Canvas). Do the annotating in Canvas first; this submits what is there.', schema: { course_id: COURSE, assignment_id: ID, comment: z.string().optional() }, handler: submitAnnotation });
+  tool({ name: 'submit_annotation_assignment', group: D, write: true, confirm: true, description: 'Hand in a student-annotation assignment (where you mark up a document inside Canvas). Do the annotating in Canvas first; this submits what is there.', schema: { course_id: COURSE, assignment_id: ID, comment: z.string().optional() }, preview: submitAnnotationPreview, handler: submitAnnotation });
 }

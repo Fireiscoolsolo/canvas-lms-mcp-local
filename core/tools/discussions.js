@@ -97,12 +97,12 @@ export default function register(ctx) {
   };
 
   const postEntry = async (a) => { assertClean(a.message, 'discussion post'); const { path } = await whereItLives(a); const r = await canvas.post(`${path}/entries`, { message: textToHtml(a.message) }); return ok(pick(r, ['id', 'created_at', 'message']), 'Posted.'); };
-  postEntry.preview = async (a) => { const { topic, seen_by } = await whereItLives(a); return { action: 'POST in a class discussion', course_id: a.course_id, topic: topic.title, visible_to: seen_by, locked: topic.locked || undefined, message: a.message }; };
-  tool({ name: 'post_entry', group: G, write: true, confirm: true, schema: { course_id: COURSE, topic_id: ID, message: z.string() }, handler: postEntry });
+  const postEntryPreview = async (a) => { const { topic, seen_by } = await whereItLives(a); return { action: 'POST in a class discussion', course_id: a.course_id, topic: topic.title, visible_to: seen_by, locked: topic.locked || undefined, message: a.message }; };
+  tool({ name: 'post_entry', group: G, write: true, confirm: true, schema: { course_id: COURSE, topic_id: ID, message: z.string() }, preview: postEntryPreview, handler: postEntry });
 
   const replyEntry = async (a) => { assertClean(a.message, 'discussion reply'); const { path } = await whereItLives(a); const r = await canvas.post(`${path}/entries/${a.entry_id}/replies`, { message: textToHtml(a.message) }); return ok(pick(r, ['id', 'created_at', 'message']), 'Replied.'); };
-  replyEntry.preview = async (a) => { const { topic, path, seen_by } = await whereItLives(a); const { author, text } = await quoted(path, a.entry_id); return { action: 'REPLY in a class discussion', topic: topic.title, replying_to: author, their_post: text, visible_to: seen_by, message: a.message }; };
-  tool({ name: 'reply_to_entry', group: G, write: true, confirm: true, schema: { course_id: COURSE, topic_id: ID, entry_id: ID, message: z.string() }, handler: replyEntry });
+  const replyEntryPreview = async (a) => { const { topic, path, seen_by } = await whereItLives(a); const { author, text } = await quoted(path, a.entry_id); return { action: 'REPLY in a class discussion', topic: topic.title, replying_to: author, their_post: text, visible_to: seen_by, message: a.message }; };
+  tool({ name: 'reply_to_entry', group: G, write: true, confirm: true, schema: { course_id: COURSE, topic_id: ID, entry_id: ID, message: z.string() }, preview: replyEntryPreview, handler: replyEntry });
 
   tool({
     name: 'edit_my_entry', group: G, write: true, confirm: true, schema: { course_id: COURSE, topic_id: ID, entry_id: ID, message: z.string() },

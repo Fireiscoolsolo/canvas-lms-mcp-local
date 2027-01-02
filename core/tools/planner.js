@@ -324,7 +324,7 @@ export default function register(ctx) {
     if (!failed.length) for (const b of before) try { await canvas.del(b.path); removed += 1; } catch (e) { failed.push({ title: b.title, error: e.message }); }
     return ok(omitEmpty({ added_to: a.add_to === 'planner' ? 'Canvas planner notes' : 'your Canvas calendar', created: created.length, items: created, removed_from_earlier_plan: removed || undefined, failed, note: failed.length && before.length && !removed ? 'The earlier plan was kept, because not every new block could be added.' : undefined }), `Added ${created.length} study block${created.length === 1 ? '' : 's'}${removed ? ` and removed ${removed} from the earlier plan` : ''}.`);
   };
-  scheduleBlocks.preview = async (a) => {
+  const scheduleBlocksPreview = async (a) => {
     if (!a.blocks.length && !a.replace) throw new CanvasError('There are no blocks to add. To only clear the earlier plan, set replace to true.', { code: 'BLOCKED' });
     const place = a.add_to === 'planner' ? 'your Canvas planner' : 'your Canvas calendar';
     return omitEmpty({
@@ -347,6 +347,7 @@ export default function register(ctx) {
       add_to: z.enum(['calendar', 'planner']).optional().describe('"calendar" (default) for timed calendar events, or "planner" for to-do notes.'),
       replace: z.boolean().optional().describe('Also remove the study blocks this tool added earlier, from today on. Your own events stay.'),
     },
+    preview: scheduleBlocksPreview,
     handler: scheduleBlocks,
   });
 }

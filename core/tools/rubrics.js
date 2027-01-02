@@ -54,13 +54,13 @@ export default function register(ctx) {
     if (place) await canvas.post(place, { rubric_assessment: { user_id: a.student_id, assessment_type: 'peer_review', ...Object.fromEntries(Object.entries(a.rubric_assessment).map(([k, v]) => [`criterion_${k.replace(/^criterion_/, '')}`, v])) } });
     return ok(await canvas.put(`/courses/${a.course_id}/assignments/${a.assignment_id}/submissions/${a.student_id}`, { comment: { text_comment: a.comment } }), 'Peer review submitted.');
   };
-  submitPeer.preview = async (a) => {
+  const submitPeerPreview = async (a) => {
     await rubricPlace(a);
     const at = `/courses/${a.course_id}/assignments/${a.assignment_id}`;
     const [asg, work] = [await canvas.get(at, { include: ['submission'] }), await canvas.get(`${at}/submissions/${a.student_id}`, { include: ['user'] })];
     return omitEmpty({ action: 'SEND a peer review to a classmate', student: work.user?.display_name || work.user?.name || `student ${a.student_id} (Canvas doesn't show the name)`, assignment: asg.name, comment: a.comment, rubric_scores: a.rubric_assessment, warning: 'The student you are reviewing will see this.' });
   };
-  tool({ name: 'submit_peer_review', group: L, write: true, confirm: true, schema: { course_id: COURSE, assignment_id: ID, student_id: ID.describe('The student whose work you are reviewing'), comment: z.string(), rubric_assessment: z.record(z.string(), z.any()).optional() }, handler: submitPeer });
+  tool({ name: 'submit_peer_review', group: L, write: true, confirm: true, schema: { course_id: COURSE, assignment_id: ID, student_id: ID.describe('The student whose work you are reviewing'), comment: z.string(), rubric_assessment: z.record(z.string(), z.any()).optional() }, preview: submitPeerPreview, handler: submitPeer });
 
   get({ name: 'list_outcomes', group: L, path: (a) => `/courses/${a.course_id}/outcome_group_links`, schema: { course_id: COURSE }, params: () => ({ outcome_style: 'full' }), paginate: true });
   get({ name: 'get_outcome', group: L, path: (a) => `/outcomes/${a.outcome_id}`, schema: { outcome_id: ID } });

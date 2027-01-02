@@ -17,11 +17,11 @@ export default function register(ctx) {
     const g = await canvas.get(`/groups/${a.group_id}`);
     return omitEmpty({ action, group: g.name, group_id: a.group_id, members: g.members_count, ...more });
   };
-  postGroup.preview = async (a) => {
+  const postGroupPreview = async (a) => {
     const t = await canvas.get(`/groups/${a.group_id}/discussion_topics/${a.topic_id}`);
     return { ...(await groupPreview('POST to a group discussion')(a)), topic: t.title, visible_to: 'everyone in the group', message: a.message };
   };
-  tool({ name: 'post_group_discussion', group: K, write: true, confirm: true, schema: { group_id: ID, topic_id: ID, message: z.string() }, handler: postGroup });
+  tool({ name: 'post_group_discussion', group: K, write: true, confirm: true, schema: { group_id: ID, topic_id: ID, message: z.string() }, preview: postGroupPreview, handler: postGroup });
   get({ name: 'list_group_categories', group: K, path: (a) => `/courses/${a.course_id}/group_categories`, schema: { course_id: COURSE }, paginate: true });
   tool({ name: 'join_group', group: K, write: true, confirm: true, preview: groupPreview('JOIN this group'), schema: { group_id: ID }, handler: async (a) => ok(await canvas.post(`/groups/${a.group_id}/memberships`, { user_id: 'self' }), 'Joined.') });
   tool({ name: 'leave_group', group: K, write: true, confirm: true, preview: groupPreview('LEAVE this group', { warning: 'You lose access to its files and discussions, and may not be able to join again.' }), schema: { group_id: ID }, handler: async (a) => ok(await canvas.del(`/groups/${a.group_id}/users/self`), 'Left group.') });

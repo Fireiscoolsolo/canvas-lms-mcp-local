@@ -300,7 +300,7 @@ export function createRegistry({ server, canvas, cfg, dates, elicitation = true,
    *   write   - changes something (removed when CANVAS_ALLOW_WRITES=false)
    *   confirm - visible to others or irreversible: asks the user first, or needs a preview and its one-time token.
    *             A function decides per call, for a tool that only sometimes changes something
-   *   preview - async (args) => what the user should see before saying yes. Also read from handler.preview
+   *   preview - async (args) => what the user should see before saying yes
    *   offline - never calls Canvas, so it works before the token is set
    *   local   - only writes files on this computer (downloads), never changes Canvas
    *   summary - true when `description` is the final wording, so tool-docs.js doesn't replace it
@@ -361,7 +361,7 @@ export function createRegistry({ server, canvas, cfg, dates, elicitation = true,
             track.course = await nameCourses(args);
           }
           const io = { progress: progressFor(extra), signal };
-          return addAbove(asks ? await confirmThenRun(name, handler, preview || handler.preview, args, extra, io, track) : finish(await handler(args, io)), track.course);
+          return addAbove(asks ? await confirmThenRun(name, handler, preview, args, extra, io, track) : finish(await handler(args, io)), track.course);
         } catch (e) {
           if (e?.code === 'BLOCKED') track.outcome = 'refused';
           if (e?.code === 'NAME') track.outcome = 'skip';
