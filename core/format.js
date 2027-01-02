@@ -101,9 +101,7 @@ export function makeDates(tz) {
     const at = (v, minutes) => (/^\d{4}-\d\d-\d\d$/.test(v) ? iso(zonedTime(tz, minutes ? addDays(v, 1) : v) - (minutes ? 1000 : 0)) : v);
     return { start_date: at(from, 0), end_date: at(to, 1) };
   };
-  /** "Fri, Nov 7" */
-  const dayLabel = (ts) => fmt(ts, { weekday: 'short', month: 'short', day: 'numeric' });
-  return { tz, localize, friendly, relativeDue: relativeTime, dayKey, dayLabel, dayRange };
+  return { localize, friendly, relativeDue: relativeTime, dayKey, dayRange };
 }
 
 // Date fields that get a readable "_local" companion in list and detail results.

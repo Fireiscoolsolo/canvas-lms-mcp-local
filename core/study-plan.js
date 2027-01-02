@@ -93,7 +93,7 @@ export function planStudyBlocks(items, {
         if (s === null) continue;
         planned.push({ start: s, end: s + block });
         usedPerDay.set(day, (usedPerDay.get(day) || 0) + block);
-        blocks.push({ title: `Study: ${item.title}`, start: new Date(s).toISOString(), end: new Date(s + block).toISOString(), for: item.title, course: item.course, course_id: item.course_id, due_at: item.due_at });
+        blocks.push({ title: `Study: ${item.title}`, start: new Date(s).toISOString(), end: new Date(s + block).toISOString(), course: item.course, course_id: item.course_id, due_at: item.due_at });
         got++;
         progress = true;
       }

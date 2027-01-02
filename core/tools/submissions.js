@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { extractFileText, MAX_FILE_BYTES } from '../file-text.js';
 
 export default function register(ctx) {
-  const { tool, get, canvas, ok, fail, pick, fence, fenceProse, html2text, assertClean, localize, ID, COURSE, LIMIT, TOKEN, DOWNLOAD_DIR, uploadFile, filePreview, assignmentPreview, receipt, textToHtml, SUB_FIELDS, saveDownload, omitEmpty, activeCourses, me, parts, CanvasError } = ctx;
+  const { tool, get, canvas, ok, fail, pick, fence, fenceProse, html2text, assertClean, localize, ID, COURSE, LIMIT, DOWNLOAD_DIR, uploadFile, filePreview, assignmentPreview, receipt, textToHtml, SUB_FIELDS, saveDownload, omitEmpty, activeCourses, me, parts, CanvasError } = ctx;
 
   const D = 'submissions';
 

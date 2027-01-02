@@ -147,7 +147,7 @@ export function createCanvasServer({
     ok: (data, note, { structured, links } = {}) => ok(fenceProse(data), note, { structured: fenceProse(structured), links }),
     fail, pick, omitEmpty, iso, daysFromNow, sleep, addLocalDates,
     fence, html2text, textToHtml, fenceProse, assertClean,
-    localize: dates.localize, friendly: dates.friendly, relativeDue: dates.relativeDue, dayKey: dates.dayKey, dayLabel: dates.dayLabel, dayRange: dates.dayRange, addDays,
+    localize: dates.localize, friendly: dates.friendly, relativeDue: dates.relativeDue, dayKey: dates.dayKey, dayRange: dates.dayRange, addDays,
     TOKEN: cfg.token, BASE: cfg.base, API: cfg.api, ALLOW_WRITES: cfg.allowWrites, PROFILE: cfg.profile, TZ: cfg.tz,
     CACHE_TTL: cfg.cacheTtl, DOWNLOAD_DIR: cfg.downloadDir, SERVER_NAME, SERVER_VERSION: version,
     elicitation,
@@ -192,8 +192,8 @@ export function createCanvasServer({
       tokenWatch.start();
     }
     const filters = [cfg.tools && `only=${[...cfg.tools].join(',')}`, cfg.disabled.size && `without=${[...cfg.disabled].join(',')}`].filter(Boolean).join(' ');
-    safeLog(`registered ${reg.registry.length} tools (profile=${cfg.profile} [${cfg.profileNumber}], writes=${cfg.allowWrites ? 'on' : 'off'}, skipped=${reg.skipped()}${filters ? `, ${filters}` : ''})`);
+    safeLog(`registered ${reg.registry.length} tools (profile=${cfg.profile} [${cfg.profileNumber}], writes=${cfg.allowWrites ? 'on' : 'off'}, skipped=${reg.leftOut.length}${filters ? `, ${filters}` : ''})`);
   }
 
-  return { server, newServer, cfg, canvas, registry: reg.registry, leftOut: reg.leftOut, prompts, skipped: reg.skipped, tokenWatch, state, log: safeLog, start };
+  return { server, newServer, cfg, canvas, registry: reg.registry, leftOut: reg.leftOut, prompts, tokenWatch, state, log: safeLog, start };
 }

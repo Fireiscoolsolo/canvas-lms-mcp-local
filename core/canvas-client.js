@@ -26,12 +26,10 @@ function limitFor(timeoutMs, stop, cuttable) {
 }
 
 export class CanvasError extends Error {
-  constructor(message, { status, url, body, code, host, attempts, step } = {}) {
+  constructor(message, { status, code, host, attempts, step } = {}) {
     super(message);
     this.name = 'CanvasError';
     this.status = status;
-    this.url = url;
-    this.body = body;
     this.code = code;
     this.host = host;
     this.attempts = attempts;
@@ -212,7 +210,7 @@ export function networkError(e, { url, base = '', attempts = 1, timeoutMs = 0 })
   const isCanvas = Boolean(host) && host === hostOf(base);
   const tries = attempts > 1 ? ` after ${attempts} attempts` : '';
   if (timedOut(e)) {
-    return new CanvasError(`${isCanvas ? 'Canvas' : host || 'The server'} didn't answer within ${Math.round(timeoutMs / 1000)} seconds${tries}. It may be slow or down; try again shortly.`, { url, code: 'TIMEOUT', host, attempts });
+    return new CanvasError(`${isCanvas ? 'Canvas' : host || 'The server'} didn't answer within ${Math.round(timeoutMs / 1000)} seconds${tries}. It may be slow or down; try again shortly.`, { code: 'TIMEOUT', host, attempts });
   }
   const c = e?.cause || e;
   const code = codeOf(e);
@@ -221,7 +219,7 @@ export function networkError(e, { url, base = '', attempts = 1, timeoutMs = 0 })
     ? 'The security certificate that came back isn\'t the real one, so nothing was sent. School networks, VPNs and some antivirus programs replace it. Try another network, such as your phone\'s, and check that this computer\'s date is right.'
     : isCanvas && code === 'ENOTFOUND' ? `There is nothing at that address right now. Check that ${base} is spelled the way your browser shows it, and that you are online.`
     : isCanvas ? `Check your internet connection and the school address (${base}).` : 'Check your internet connection.';
-  return new CanvasError(`Couldn't reach ${isCanvas ? `Canvas at ${host}` : host || 'the server'} (${code ? `${code}: ` : ''}${reason})${tries}. ${help}`, { url, code, host, attempts });
+  return new CanvasError(`Couldn't reach ${isCanvas ? `Canvas at ${host}` : host || 'the server'} (${code ? `${code}: ` : ''}${reason})${tries}. ${help}`, { code, host, attempts });
 }
 
 /**
@@ -318,7 +316,7 @@ export class CanvasClient {
   }
 
   /** `repeatable` marks a write where a second copy does no harm, like asking for an upload slot. */
-  async raw(method, p, { params, body, headers, retries = 3, expectJson = true, repeatable = false } = {}) {
+  async raw(method, p, { params, body, retries = 3, repeatable = false } = {}) {
     const url = this.buildUrl(p, params);
     refuseBlocked(method, url);
     const idempotent = method === 'GET' || repeatable;
@@ -335,7 +333,6 @@ export class CanvasClient {
           Authorization: `Bearer ${this.token}`,
           // Force 64-bit IDs to strings so JS never mangles them.
           Accept: 'application/json+canvas-string-ids, application/json',
-          ...(headers || {}),
         };
         let payload;
         if (body !== undefined) {
@@ -351,8 +348,7 @@ export class CanvasClient {
           res = await this.fetch(url, { method, headers: h, body: payload, signal: limitFor(limit, stop, method === 'GET') });
           answered = true;
           // Read here, so an answer that breaks off part way counts as a failed try.
-          if (!res.ok) text = await res.text().catch(() => '');
-          else if (expectJson) text = await res.text();
+          text = res.ok ? await res.text() : await res.text().catch(() => '');
         } catch (e) {
           checkStopped(stop);
           if (attempt <= retries && !pointless(e) && (idempotent || (!answered && neverSent(e)))) { await sleep(500 * attempt); continue; }
@@ -375,14 +371,13 @@ export class CanvasClient {
         if (res.status >= 500 && idempotent && attempt <= retries) { await sleep(1000 * attempt); continue; }
 
         if (!res.ok) {
-          throw new CanvasError(explainStatus(res.status, url, text, { base: this.base }), { status: res.status, url, body: text, ...(tokenRejected(res.status, text) ? { code: 'TOKEN' } : {}) });
+          throw new CanvasError(explainStatus(res.status, url, text, { base: this.base }), { status: res.status, ...(tokenRejected(res.status, text) ? { code: 'TOKEN' } : {}) });
         }
 
-        if (!expectJson) return { res, data: null, link: res.headers.get('link') };
         let data = null;
         if (text) {
           try { data = JSON.parse(text); }
-          catch { throw new CanvasError(`Canvas sent back a web page instead of data. The school address probably points at a login page; it should look like https://yourschool.instructure.com. (${shortPath(url)})`, { url, body: text.slice(0, 200) }); }
+          catch { throw new CanvasError(`Canvas sent back a web page instead of data. The school address probably points at a login page; it should look like https://yourschool.instructure.com. (${shortPath(url)})`); }
         }
         return { res, data, link: res.headers.get('link') };
       }

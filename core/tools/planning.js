@@ -7,13 +7,12 @@ import { gradeShares, isWeighted } from '../grade-calculators.js';
 import { safeFileName } from '../shared.js';
 
 export default function register(ctx) {
-  const { folderLink, tool, canvas, ok, omitEmpty, fence, fenceProse, html2text, localize, relativeDue, iso, daysFromNow, sleep, COURSE, TOKEN, TZ, DOWNLOAD_DIR, activeCourses, me, parts, lettersOnly, dueWork, calendarEvents, announcements, dayKey, addDays, state, BASE, saveDownload, downloadFolder, courseFiles, checkpointDates, fail, friendly } = ctx;
+  const { folderLink, tool, canvas, ok, omitEmpty, fence, fenceProse, html2text, localize, relativeDue, iso, daysFromNow, sleep, COURSE, TZ, DOWNLOAD_DIR, activeCourses, me, parts, lettersOnly, dueWork, calendarEvents, announcements, dayKey, addDays, state, BASE, saveDownload, downloadFolder, courseFiles, checkpointDates, fail, friendly } = ctx;
 
   const N = 'planning';
   const today = () => dayKey(Date.now());
   const missingWork = (max = 100) => canvas.paginate('/users/self/missing_submissions', { include: ['course'], filter: ['submittable'] }, { max, ttl: 60000 });
   const unreadCount = () => canvas.get('/conversations/unread_count', null, { ttl: 30000 });
-  const NO_GUESS = 'could_not_check names what Canvas refused: say so, and never report those as zero.';
   /** Unread announcements of the last two weeks, with the name of each course. */
   const unreadAnnouncements = async (courses) => {
     const names = new Map(courses.map((c) => [`course_${c.id}`, c.name]));
@@ -346,7 +345,6 @@ export default function register(ctx) {
   const EXAM_WORDS = /\b(exams?|examination|mid-?terms?|mid term|prelims?|tests?)\b/i;
   const FINAL_EXAM = /\bfinals?\b(?!\s+(project|paper|essay|presentation|report|draft|portfolio|reflection|video|lab))/i;
   const examWord = (text) => (EXAM_WORDS.exec(String(text || '')) || FINAL_EXAM.exec(String(text || '')))?.[0] || null;
-  const sum = (xs) => xs.reduce((s, x) => s + Number(x || 0), 0);
   const round = (n) => (n >= 10 ? Math.round(n) : Math.round(n * 10) / 10);
 
   tool({

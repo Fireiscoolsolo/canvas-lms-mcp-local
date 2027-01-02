@@ -4,7 +4,7 @@ import { captionText, extractFileText, pageImages, MAX_FILE_BYTES } from '../fil
 import { findByName } from '../text.js';
 
 export default function register(ctx) {
-  const { readFile, tool, get, canvas, ok, fail, pick, omitEmpty, fence, fenceProse, html2text, place, CanvasError, ID, COURSE, GROUP, LIMIT, TOKEN, DOWNLOAD_DIR, uploadFile, filePreview, FILE_FIELDS, saveDownload, localize, activeCourses, filesFromContent, courseFiles } = ctx;
+  const { readFile, tool, get, canvas, ok, fail, pick, omitEmpty, fence, fenceProse, html2text, place, CanvasError, ID, COURSE, GROUP, LIMIT, DOWNLOAD_DIR, uploadFile, filePreview, FILE_FIELDS, saveDownload, localize, activeCourses, filesFromContent, courseFiles } = ctx;
 
   const J = 'content';
 

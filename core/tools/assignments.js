@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { statusText } from '../shared.js';
 
 export default function register(ctx) {
-  const { tool, get, canvas, ok, localize, relativeDue, iso, daysFromNow, ID, COURSE, LIMIT, ASSIGN_FIELDS, SUB_FIELDS, pick, omitEmpty, fence, html2text, friendly, dueWork, parts, activeCourses, checkpointDates } = ctx;
+  const { tool, get, canvas, ok, localize, relativeDue, ID, COURSE, LIMIT, ASSIGN_FIELDS, SUB_FIELDS, pick, omitEmpty, fence, html2text, friendly, dueWork, parts, activeCourses, checkpointDates } = ctx;
 
   const C = 'assignments';
 

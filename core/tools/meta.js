@@ -30,7 +30,7 @@ function rankTools(tools, q) {
 }
 
 export default function register(ctx) {
-  const { tool, canvas, ok, fail, TOKEN, BASE, API, ALLOW_WRITES, PROFILE, TZ, CACHE_TTL, DOWNLOAD_DIR, SERVER_NAME, SERVER_VERSION, registry, leftOut, howToSwitch, SWITCH, catalog, skipped, unknownNames, tokenWatch, localize, cfg, state, elicitation, changeLog } = ctx;
+  const { tool, canvas, ok, fail, TOKEN, BASE, API, ALLOW_WRITES, PROFILE, TZ, CACHE_TTL, DOWNLOAD_DIR, SERVER_NAME, SERVER_VERSION, registry, leftOut, howToSwitch, SWITCH, catalog, unknownNames, tokenWatch, localize, cfg, state, elicitation, changeLog } = ctx;
 
   const O = 'meta';
 
@@ -113,7 +113,7 @@ export default function register(ctx) {
       const token = await tokenWatch.check();
       return ok({
         base_url: BASE, api_root: API, writes_enabled: ALLOW_WRITES, ...profileFacts,
-        tools_registered: registry.length, tools_skipped: skipped(), timezone: TZ, timezone_problem: cfg.tzProblem,
+        tools_registered: registry.length, tools_skipped: leftOut.length, timezone: TZ, timezone_problem: cfg.tzProblem,
         token: token?.expires_at ? { expires: localize(token.expires_at), days_left: Math.floor((new Date(token.expires_at) - Date.now()) / 86400000) } : token ? { expires: 'never' } : 'Could not read the token\'s expiry (your school may hide it).',
         rate_limit: { last_cost: canvas.lastCost, remaining: canvas.lastRemaining },
         checks: results,
@@ -154,7 +154,7 @@ export default function register(ctx) {
       remembers_between_runs: state.file || 'nothing (no state folder)',
       max_response_chars: cfg.maxChars,
       ip_family: cfg.ipFamily || 'automatic',
-      tools_registered: registry.length, tools_skipped_by_config: skipped(),
+      tools_registered: registry.length, tools_skipped_by_config: leftOut.length,
       groups: [...new Set(registry.map((t) => t.group))],
       write_tools: registry.filter((t) => t.write).length,
       confirm_gated_tools: registry.filter((t) => t.confirm).length,

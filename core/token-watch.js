@@ -14,7 +14,7 @@ export function matchToken(tokens, token) {
   if (!mine.length) return null;
   mine.sort((a, b) => new Date(b.last_used_at || 0) - new Date(a.last_used_at || 0));
   const t = mine[0];
-  return { id: t.id, purpose: t.purpose || t.app_name || null, expires_at: t.expires_at || null, last_used_at: t.last_used_at || null };
+  return { id: t.id, expires_at: t.expires_at || null };
 }
 
 export function daysLeft(expiresAt, now = Date.now()) {

@@ -3,7 +3,7 @@ import { matchToken } from '../token-watch.js';
 import { z } from 'zod';
 
 export default function register(ctx) {
-  const { tool, get, canvas, ok, ID, COURSE, LIMIT, API, TOKEN, BASE, localize, omitEmpty, fence, fenceProse, STREAM_FIELDS } = ctx;
+  const { tool, get, canvas, ok, ID, COURSE, LIMIT, TOKEN, BASE, localize, omitEmpty, fence, fenceProse, STREAM_FIELDS } = ctx;
 
   const A = 'identity';
 

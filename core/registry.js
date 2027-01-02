@@ -7,10 +7,7 @@ import { TOOL_DOCS, documentParams, titleFor } from './tool-docs.js';
 import { CanvasError, callContext, checkStopped, hideAddresses } from './canvas-client.js';
 import { ok, fail, pick, omitEmpty, addLocalDates, pageOf, capText, trimToFit, DEFAULT_PAGE_SIZE } from './format.js';
 import { applyFence, fenceProse, findByName, unfence } from './text.js';
-import { profileById, profileChoices } from './profiles.js';
-
-/** The curated subset served when CANVAS_PROFILE=core. The list itself lives in core/profiles.js. */
-export const CORE_TOOLS = new Set(profileById('core').tools);
+import { profileChoices } from './profiles.js';
 
 // Always available, whatever CANVAS_TOOLS says, so the assistant can still find tools and diagnose problems.
 const ALWAYS = new Set(['search_tools', 'test_connection', 'get_server_config']);
@@ -73,7 +70,6 @@ export const TOOL_TIMEOUT_MS = 20 * 60000;
 export function createRegistry({ server, canvas, cfg, dates, elicitation = true, listCourses = async () => [], notice = () => null, missingTokenHelp = '', log = () => {}, onFailure = () => {}, toolTimeoutMs = TOOL_TIMEOUT_MS, changeLog = null }) {
   const registry = [];
   const known = new Set();
-  let skipped = 0;
 
   /** Failures go in the log too, so they can still be traced after the chat is gone. Hosts only, never full addresses. */
   function logFailure(name, e) {
@@ -317,7 +313,6 @@ export function createRegistry({ server, canvas, cfg, dates, elicitation = true,
     if (doc.description && description) throw new Error(`${name} is described twice. Keep the text in tool-docs.js.`);
     const why = whyOff(name, group, write, confirm);
     if (why) {
-      skipped++;
       leftOut.push({ name, group, write, confirm: Boolean(confirm), description: doc.description || description, why });
       return;
     }
@@ -446,5 +441,5 @@ export function createRegistry({ server, canvas, cfg, dates, elicitation = true,
   /** Every tool this server has, on or off. Profile tool counts come from this, so they don't depend on other settings. */
   const catalog = () => [...registry, ...leftOut];
 
-  return { tool, get, registry, leftOut, howToSwitch, SWITCH, switchedOff, fitArguments, onlyKnown, setupProblem, catalog, skipped: () => skipped, unknownNames, ID, COURSE, LIMIT, PAGE };
+  return { tool, get, registry, leftOut, howToSwitch, SWITCH, switchedOff, fitArguments, onlyKnown, setupProblem, catalog, unknownNames, ID, COURSE, LIMIT, PAGE };
 }
