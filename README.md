@@ -338,7 +338,7 @@ Apps that support MCP prompts and resources, such as Claude Desktop, show them i
 
 - **Nothing is exposed:** the server doesn't listen on any port. Only the app that started it can talk to it, through a private pipe.
 - **Confirmation gate:** tools that send, submit, post, upload or delete need confirmation. Apps that can ask you directly always do, and nothing the AI sends can skip that. Other apps get a preview and a one-time token that only works for that exact request, for 5 minutes. The token can't prove you agreed, so keep your AI app's own "ask before running" setting on for these tools.
-- **Prompt-injection fencing:** text other people wrote (posts, messages, comments, rubric notes) is wrapped in `<<<CANVAS_CONTENT>>>` markers and labelled as untrusted.
+- **Prompt-injection fencing:** text other people wrote (posts, messages, comments, rubric notes) is wrapped in `<<<CANVAS_CONTENT>>>` markers, with a code that is new at every start, and labelled as untrusted.
 - **Your token stays private:** every request is checked, so it can only go to your school's Canvas. It's never written to logs, and can live in your system's password store instead of a config file.
 - **Your AI app sees what you ask about:** your grades, assignments and messages go to the company behind your AI app, such as Anthropic or OpenAI. Your token doesn't. The [privacy page](https://fireiscoolsolo.github.io/canvas-lms-mcp-local/privacy/) lists who gets what.
 - **Safe downloads:** files only go in your download folder, never replace another file, and have their names cleaned.

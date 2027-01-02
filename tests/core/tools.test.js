@@ -183,7 +183,7 @@ test('comments other people wrote are fenced, and the token heads-up appears in 
   try {
     await built.tokenWatch.check();
     const r = await client.callTool({ name: 'get_my_submission', arguments: { course_id: '1', assignment_id: '2' } });
-    assert.match(r.content[0].text, /<<<CANVAS_CONTENT source=\\"comment by Prof\\"/);
+    assert.match(r.content[0].text, /<<<CANVAS_CONTENT \w+ source=\\"comment by Prof\\"/);
     assert.match(r.content[0].text, /^Heads up \(tell the user\): the Canvas token this server uses expires in 3 days/);
   } finally {
     await close();
@@ -233,7 +233,7 @@ test('recent_feedback shows new grades and comments on ungraded work, without yo
     assert.equal(item.score, 8);
     assert.equal(item.points_possible, 10);
     assert.equal(item.late, true);
-    assert.match(item.comments[0].comment, /^<<<CANVAS_CONTENT source="submission comment by Prof"/);
+    assert.match(item.comments[0].comment, /^<<<CANVAS_CONTENT \w+ source="submission comment by Prof"/);
     assert.match(item.comments[0].comment, /Great work/);
     assert.equal(item.rubric_notes[0].criterion, 'Sources');
     assert.match(item.rubric_notes[0].comment, /^<<<CANVAS_CONTENT[\s\S]*Cite your sources/);
