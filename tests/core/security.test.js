@@ -570,7 +570,7 @@ const MESSAGE = { recipients: ['5'], subject: 'Lab 4', body: 'Could I have an ex
 const sent = (calls, p = '/conversations') => calls.filter((c) => c.method === 'POST' && c.path === p).length;
 
 test('confirm=true never skips the question when the app can ask', async () => {
-  for (const [answer, expected] of [[{ action: 'decline' }, 0], [{ action: 'accept', content: { confirm: true } }, 1]]) {
+  for (const [answer, expected] of [[{ action: 'decline' }, 0], [{ action: 'accept', content: {} }, 1]]) {
     const calls = [];
     let asked = 0;
     const { client, close } = await connect({ calls, clientCapabilities: { elicitation: {} }, onElicit: () => { asked++; return answer; } });

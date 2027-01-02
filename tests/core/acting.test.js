@@ -41,7 +41,7 @@ test('a yes that comes after Stop sends nothing', async () => {
   await shown;
   stop.abort();
   await new Promise((r) => { setTimeout(r, 20); });
-  answer({ action: 'accept', content: { confirm: true } });
+  answer({ action: 'accept', content: {} });
   await call;
   await new Promise((r) => { setTimeout(r, 50); });
   assert.equal(sent(calls).length, 0);

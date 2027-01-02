@@ -328,7 +328,7 @@ export function createShared({ canvas, cfg, dates, fileLink = localFileLink, fet
     const storageHost = hostOf(slot.upload_url);
     let up;
     try {
-      up = await fetchWithRetry(fetchImpl, slot.upload_url, () => ({ method: 'POST', body: body(), redirect: 'follow' }), { base: cfg.base, timeoutMs: TRANSFER_TIMEOUT_MS });
+      up = await fetchWithRetry(fetchImpl, slot.upload_url, () => ({ method: 'POST', body: body() }), { base: cfg.base, timeoutMs: TRANSFER_TIMEOUT_MS });
     } catch (e) { throw failedAt(2, 'storage upload', storageHost, e); }
     if (!up.ok) throw failedAt(2, 'storage upload', storageHost, { message: `the storage server answered HTTP ${up.status}.`, status: up.status });
 

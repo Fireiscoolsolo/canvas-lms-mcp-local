@@ -18,7 +18,7 @@ const logOf = (dir) => {
 const SECRET = 'My whole essay about photosynthesis';
 
 test('a submission is recorded with its IDs and none of its text', async () => {
-  const { client, dir, close } = await connect({ clientCapabilities: { elicitation: {} }, onElicit: () => ({ action: 'accept', content: { confirm: true } }) });
+  const { client, dir, close } = await connect({ clientCapabilities: { elicitation: {} }, onElicit: () => ({ action: 'accept', content: {} }) });
   try {
     await client.callTool({ name: 'submit_assignment_text', arguments: { course_id: '1', assignment_id: '2', body: SECRET, comment: 'please grade' } });
     const raw = fs.readFileSync(path.join(dir, 'state', CHANGE_LOG_FILE), 'utf8');
@@ -66,7 +66,7 @@ test('a change that needs no confirmation is recorded too, and a bad ID is recor
 });
 
 test('get_change_log lists changes newest first and works before a token is set', async () => {
-  const { client, close } = await connect({ clientCapabilities: { elicitation: {} }, onElicit: () => ({ action: 'accept', content: { confirm: true } }) });
+  const { client, close } = await connect({ clientCapabilities: { elicitation: {} }, onElicit: () => ({ action: 'accept', content: {} }) });
   try {
     await client.callTool({ name: 'mark_topic_read', arguments: { course_id: '1', topic_id: '3' } });
     await client.callTool({ name: 'send_message', arguments: { recipients: ['5'], subject: 'Hi', body: SECRET } });

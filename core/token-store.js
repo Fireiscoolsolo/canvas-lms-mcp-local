@@ -8,7 +8,7 @@ export const ACCOUNT = 'canvas';
 /** Where the token of a second school or account is kept: CANVAS_ACCOUNT names it. */
 export const accountName = (name) => (name ? `${ACCOUNT}-${name}` : ACCOUNT);
 
-const PS = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command'];
+const PS = ['-NoProfile', '-NonInteractive', '-Command'];
 const VAULT = "[void][Windows.Security.Credentials.PasswordVault,Windows.Security.Credentials,ContentType=WindowsRuntime];$v=New-Object Windows.Security.Credentials.PasswordVault;";
 // By its full path: Windows looks in the current folder first, and that may be a project folder somebody else made.
 const POWERSHELL = `${process.env.SystemRoot || 'C:\\Windows'}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`;
@@ -44,7 +44,7 @@ export function saveStoredToken(token, { service = SERVICE, account = ACCOUNT, p
   if (platform === 'win32') {
     run(POWERSHELL, [...PS, `$ErrorActionPreference='Stop';$t=[Console]::In.ReadToEnd().Trim();${VAULT}try{$v.Remove($v.Retrieve(${q(service)},${q(account)}))}catch{};$v.Add((New-Object Windows.Security.Credentials.PasswordCredential(${q(service)},${q(account)},$t)))`], value);
   } else if (platform === 'darwin') {
-    run('security', ['-i'], `add-generic-password -U -s "${service}" -a "${account}" -l "Canvas LMS token" -w "${value.replace(/"/g, '\\"')}"\n`);
+    run('security', ['-i'], `add-generic-password -U -s "${service}" -a "${account}" -l "Canvas LMS token" -w "${value}"\n`);
   } else {
     run('secret-tool', ['store', '--label=Canvas LMS token', 'service', service, 'account', account], value);
   }

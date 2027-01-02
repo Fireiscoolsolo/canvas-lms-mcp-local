@@ -57,7 +57,7 @@ export default function register(ctx) {
       max_items: z.number().int().positive().optional(),
     },
     handler: async (a) => {
-      const m = a.method.toUpperCase();
+      const m = a.method;
       canvas.check(m, a.path, a.params);
       if (m !== 'GET' && !canChange) {
         return fail(cfg.personalOnly ? 'CANVAS_ALLOW_WRITES=personal leaves out direct changes, because others could see them. Set it to true to use them.' : cfg.writesSetting

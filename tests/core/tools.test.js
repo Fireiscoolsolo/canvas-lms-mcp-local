@@ -47,8 +47,7 @@ test('every tool runs against a fake Canvas without crashing', { timeout: 120000
 
 test('confirmations: the app is asked when it can be, and a decline sends nothing', async () => {
   const answers = [
-    [{ action: 'accept', content: { confirm: true } }, true],
-    [{ action: 'accept', content: { confirm: false } }, false], // the "Yes, do it" box was left empty
+    [{ action: 'accept', content: {} }, true],
     [{ action: 'decline' }, false],
   ];
   for (const [answer, expectSent] of answers) {

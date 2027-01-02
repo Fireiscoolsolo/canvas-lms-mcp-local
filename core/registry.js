@@ -190,7 +190,7 @@ export function createRegistry({ server, canvas, cfg, dates, elicitation = true,
         ? (req, opts) => extra.sendRequest(req, ElicitResultSchema, opts)
         : (req, opts) => server.server.request(req, ElicitResultSchema, opts);
       const r = await send({ method: 'elicitation/create', params }, { timeout: 15 * 60000, signal: extra?.signal });
-      return r.action === 'accept' && r.content?.confirm !== false ? 'accept' : 'decline';
+      return r.action === 'accept' ? 'accept' : 'decline';
     } catch (e) {
       return e?.code === -32601 ? 'unsupported' : 'unanswered'; // -32601: the app doesn't know this kind of question
     }

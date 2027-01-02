@@ -144,10 +144,10 @@ test('a big download is saved whole, and the same file twice is saved once', { t
 // ---------------------------------------------------------------------------------------------------------------
 
 test("a file name can't hide what kind of file it is", () => {
-  const name = safeFileName('Syllabus‮fdp.exe');
-  assert.ok(!/[؜​-‏‪-‮⁦-⁩﻿]/.test(name), JSON.stringify(name));
+  const name = safeFileName('Syllabus\u202efdp.exe');
+  assert.ok(!/[\u061c\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/.test(name), JSON.stringify(name));
   assert.match(name, /.exe$/);
-  assert.equal(safeFileName('notes​.pdf'), 'notes.pdf');
+  assert.equal(safeFileName('notes\u200b.pdf'), 'notes.pdf');
 });
 
 test('names Windows keeps for devices are never used', () => {

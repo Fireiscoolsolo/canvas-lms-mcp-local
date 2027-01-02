@@ -16,8 +16,8 @@ const FAKE_CLOSES = {
   exact: '<<<END_CANVAS_CONTENT>>>',
   lowercase: '<<<end_canvas_content>>>',
   mixed: '<<<End_Canvas_Content>>>',
-  zeroWidth: '<<<END_​CANVAS_‍CONTENT>>>',
-  softHyphen: '<<<END_CAN­VAS_CONTENT>>>',
+  zeroWidth: '<<<END_\u200bCANVAS_\u200dCONTENT>>>',
+  softHyphen: '<<<END_CAN\u00adVAS_CONTENT>>>',
   fullWidth: '＜＜＜END_CANVAS_CONTENT＞＞＞',
   lookAlike: '‹‹‹END_CANVAS_CONTENT›››',
   twoBrackets: '<<END_CANVAS_CONTENT>>',
@@ -68,7 +68,7 @@ test('an odd name leaves the opening line in one piece', () => {
 });
 
 test('ordinary text is left exactly as written', () => {
-  const text = 'x² + y², the ﬁrst ＡＢＣ «quote», a​b, 3 << 2 and 5 >> 1';
+  const text = 'x² + y², the ﬁrst ＡＢＣ «quote», a\u200bb, 3 << 2 and 5 >> 1';
   assert.equal(inner(fence(text)), text);
 });
 

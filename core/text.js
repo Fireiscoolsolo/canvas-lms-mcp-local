@@ -201,7 +201,7 @@ const FENCE_CLOSE = `<<<END_CANVAS_CONTENT ${CODE}>>>`;
 // Someone writing in Canvas can try to close the fence early with a marker of their own. A model reads past case,
 // invisible characters, full-width forms and look-alike brackets, so markers are found in a folded copy of the text,
 // and only the marker itself is removed from the original. Everything else stays exactly as written.
-const INVISIBLE = /[­͏؜ᅟᅠ឴឵᠋-᠏​-‏‪-‮⁠-⁯ㅤ︀-️﻿ﾠ]/u;
+const INVISIBLE = /[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0]/u;
 const LOOK_ALIKE = { '‹': '<', '›': '>', '«': '<', '»': '>', '〈': '<', '〉': '>', '⟨': '<', '⟩': '>', '〈': '<', '〉': '>', '《': '<', '》': '>', '❮': '<', '❯': '>', '˂': '<', '˃': '>' };
 const MARKER = /(?<!<)<{2,}[\s/]*(?:end_)?canvas_content\b[^<>]{0,400}>{2,}/;
 
