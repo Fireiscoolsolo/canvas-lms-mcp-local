@@ -304,6 +304,7 @@ export function redact(text, secrets = []) {
     .replace(/(discord(?:app)?\.com\/api\/webhooks\/\d+\/)[\w-]+/gi, '$1[hidden]')
     .replace(/(hooks\.slack\.com\/services\/)[\w/]+/gi, '$1[hidden]')
     .replace(/(api\.telegram\.org\/bot)[^/\s]+/gi, '$1[hidden]')
+    .replace(/([?&]sig=)[^\s"'&]+/gi, '$1[hidden]')
     .replace(/\b(\d{6,12}:)[A-Za-z0-9_-]{30,}\b/g, '$1[hidden]')
     .replace(/((?:password|secret|token|authtoken)["']?\s*[:=]\s*["']?)[^\s"'&,]{6,}/gi, '$1[hidden]');
 }

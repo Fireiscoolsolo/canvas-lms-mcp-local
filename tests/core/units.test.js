@@ -189,3 +189,9 @@ test('work is still to do until it is handed in, and again when the teacher asks
   assert.deepEqual([item({}), item(false), item({ submitted: true }), item({ graded: true }), item({ excused: true }), item({}, { planner_override: { marked_complete: true } })], [true, true, false, false, false, false]);
   assert.equal(item({ submitted: true, graded: true, redo_request: true }), true);
 });
+
+test('the key in a Microsoft Teams address never reaches the log', () => {
+  const said = redact('POST https://prod-12.example.logic.azure.com/workflows/abc/triggers/manual?api-version=2016&sp=%2Ftriggers&sig=S3cr3t-Key_0123 failed');
+  assert.match(said, /prod-12\.example\.logic\.azure\.com/, 'which address it was stays readable');
+  assert.doesNotMatch(said, /S3cr3t/);
+});
