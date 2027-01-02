@@ -432,7 +432,7 @@ export function createRegistry({ server, canvas, cfg, dates, elicitation = true,
         if (also) note = [await also(a), note].filter(Boolean).join('\n') || null;
         if (map) data = Array.isArray(data) ? data.map(map) : map(data);
         if (fields) data = pick(data, fields);
-        if (fenceFields) data = applyFence(data, fenceFields, name);
+        if (fenceFields) data = applyFence(data, fenceFields, name.replace(/_/g, ' '));
         // Everything here came straight from Canvas, so any prose left at any depth is someone else's text.
         data = fenceProse(data, name.replace(/_/g, ' '));
         return ok(omitEmpty(addLocalDates(data, dates.friendly)), note);
