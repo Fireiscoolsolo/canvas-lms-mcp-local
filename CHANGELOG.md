@@ -32,7 +32,7 @@ All notable changes to `canvas-lms-mcp-local`. The tools are shared with the Rem
 - Group pages and discussions work like a course's, and files are found when a course hides its Files page.
 - Several courses are read side by side, a file is downloaded once, and the tool list is about a tenth shorter.
 - Every app starts the newest version from npm, never a copy a project folder brought along, and starts offline too.
-- The server ends when the app closes. A read Canvas never answers doesn't hold up the others.
+- The server ends when the app closes. A read Canvas never answers doesn't hold up the others, and neither does a broken or very long web page, table or text file.
 
 ### Security
 - **Text other people wrote is marked for the AI in every answer,** also in previews, after a change and in `raw_canvas_request`. The markers carry a code that is new at every start.

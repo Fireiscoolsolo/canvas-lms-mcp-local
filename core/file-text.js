@@ -76,19 +76,20 @@ export function officeXmlText(xml, runTag, paraTag) {
   // Skipped: tab stops, which look like tabs, and the second copy of a text box, kept for old versions of Word.
   const token = new RegExp(`<(/?)(${ns}:tabs|mc:Fallback)>|<(?:${runTag}|m:t)(?:\\s[^<>]*)?>([^<]*)<|<${ns}:(tab|br|cr)[\\s/>]|<w:footnoteReference[^<>]*w:id="(\\d+)"|<(/?)(?:${paraTag}|${ns}:(tc|tr))[\\s>]`, 'g');
   const lines = [];
-  let line = '';
+  let line = []; // in pieces, put together once: a row can have a million cells
   let cells = 0;
   let skip = false;
-  const newLine = () => { if (line.trim()) lines.push(line.trimEnd()); line = ''; };
+  const trimEnd = () => { while (line.length) { const last = line.pop().trimEnd(); if (last) { line.push(last); return; } } };
+  const newLine = () => { trimEnd(); if (line.length) { const text = line.join(''); if (text.trim()) lines.push(text); } line = []; };
   for (const [, skipEnd, skipped, run, gap, note, close, table] of String(xml).matchAll(token)) {
     if (skipped) skip = !skipEnd;
     else if (skip) continue;
-    else if (run !== undefined) line += decodeXml(run);
-    else if (gap) { if (gap === 'tab') line += '\t'; else if (cells) line += ' '; else newLine(); }
-    else if (note) line += `[note ${note}]`;
-    else if (table === 'tc') { cells += close ? -1 : 1; if (close) line = `${line.trimEnd()} | `; }
-    else if (close && table === 'tr') { line = line.replace(/ \| $/, ''); if (cells) line += ' '; else newLine(); }
-    else if (close) { if (cells) line += ' '; else newLine(); }
+    else if (run !== undefined) { if (run) line.push(decodeXml(run)); }
+    else if (gap) { if (gap === 'tab') line.push('\t'); else if (cells) line.push(' '); else newLine(); }
+    else if (note) line.push(`[note ${note}]`);
+    else if (table === 'tc') { cells += close ? -1 : 1; if (close) { trimEnd(); line.push(' | '); } }
+    else if (close && table === 'tr') { if (line.at(-1)?.endsWith(' | ')) line.push(line.pop().slice(0, -3)); if (cells) line.push(' '); else newLine(); }
+    else if (close) { if (cells) line.push(' '); else newLine(); }
   }
   newLine();
   return lines.join('\n');
@@ -149,7 +150,8 @@ function* elements(xml, name) {
   }
 }
 const attr = (attributes, name) => decodeXml(new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(attributes || '')?.[1] ?? '');
-const row = (cells) => cells.join(' | ').replace(/[ |]+$/, '');
+// The looks behind keep a long run of one character from being searched again at each of its places.
+const row = (cells) => cells.join(' | ').replace(/(?<![ |])[ |]+$/, '');
 
 /** A folder-relative link inside a zip file, as the name of the file it points to. */
 const inside = (from, href) => decodeURIComponent(new URL(href, `http://x/${from}`).pathname.slice(1));
@@ -164,7 +166,7 @@ async function xlsxText(buf, budget) {
   const words = (xml) => [...elements(xml, 't')].map(([, t]) => decodeXml(t)).join('');
   const shared = [...elements(await part('xl/sharedStrings.xml'), 'si')].map(([, si]) => words(si));
   const styles = await part('xl/styles.xml');
-  const custom = new Map([...elements(styles, 'numFmt')].map(([a]) => [attr(a, 'numFmtId'), attr(a, 'formatCode').replace(/"[^"]*"|\[[^\]]*\]/g, '')]));
+  const custom = new Map([...elements(styles, 'numFmt')].map(([a]) => [attr(a, 'numFmtId'), attr(a, 'formatCode').replace(/"[^"]*"|\[[^[\]]*\]/g, '')]));
   const dated = [...elements([...elements(styles, 'cellXfs')][0]?.[1] || '', 'xf')].map(([a]) => { const id = attr(a, 'numFmtId'); return /^(1[4-7]|22)$/.test(id) || /[dy]/i.test(custom.get(id) || ''); });
   const out = [];
   for (const [sheet] of elements(await part('xl/workbook.xml'), 'sheet')) {
@@ -172,7 +174,7 @@ async function xlsxText(buf, budget) {
     for (const [, cells] of elements(await part(targets.get(attr(sheet, 'r:id')) || ''), 'row')) {
       const line = [];
       for (const [a, c] of elements(cells, 'c')) {
-        const column = [...attr(a, 'r').replace(/\d+$/, '')].reduce((n, l) => n * 26 + l.charCodeAt(0) - 64, 0) - 1;
+        const column = [...attr(a, 'r').replace(/(?<!\d)\d+$/, '')].reduce((n, l) => n * 26 + l.charCodeAt(0) - 64, 0) - 1;
         const v = decodeXml([...elements(c, 'v')][0]?.[1] || '');
         while (line.length < column && line.length < 200) line.push('');
         const type = attr(a, 't');

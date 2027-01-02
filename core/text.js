@@ -30,8 +30,46 @@ export function decodeEntities(s) {
   });
 }
 
+// Pages from files aren't repaired by Canvas first, and while one is read nothing else runs. So every step below walks
+// through the page once, also when it has thousands of tags that never end or never close.
+
+/** Replace single tags. Text after the last ">" can't hold one, so it isn't searched again for every "<". */
+function tags(s, pattern, to) {
+  const end = s.lastIndexOf('>') + 1;
+  return s.slice(0, end).replace(pattern, to) + s.slice(end);
+}
+
+/**
+ * Every <tag …>…</tag> in order, each with the nearest closing tag after it. `open` ends with the tag's name, `close` may
+ * depend on what its first group matched, and `wanted` can turn an opening tag down.
+ */
+function* pairs(s, open, close, wanted = () => true) {
+  const opens = new RegExp(open, 'gi');
+  const closes = new Map(); // null once that closing tag doesn't come any more
+  for (let m; (m = opens.exec(s));) {
+    const name = (m[1] || '').toLowerCase();
+    if (!closes.has(name)) closes.set(name, new RegExp(close.replace('NAME', name), 'gi'));
+    const end = closes.get(name);
+    if (!end) continue;
+    const from = s.indexOf('>', opens.lastIndex) + 1;
+    if (!from) return;
+    if (!wanted(s.slice(m.index, from))) { opens.lastIndex = from; continue; }
+    end.lastIndex = from;
+    const last = end.exec(s);
+    if (!last) { closes.set(name, null); continue; }
+    yield { start: m.index, end: end.lastIndex, name, inside: s.slice(from, last.index), whole: s.slice(m.index, end.lastIndex) };
+    opens.lastIndex = end.lastIndex;
+  }
+}
+function replacePairs(s, open, close, to, wanted) {
+  let out = '';
+  let at = 0;
+  for (const p of pairs(s, open, close, wanted)) { out += s.slice(at, p.start) + to(p); at = p.end; }
+  return out + s.slice(at);
+}
+
 // A tag starts with a letter right after "<", so the "<" in "x < 5" is left alone.
-const stripTags = (s) => String(s).replace(/<\/?[a-z!?][^>]*>/gi, '');
+const stripTags = (s) => tags(String(s), /<\/?[a-z!?][^>]*>/gi, '');
 const attr = (tag, name) => (tag.match(new RegExp(`\\s${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i')) || [])
   .slice(2).find((v) => v !== undefined) || '';
 // Entities stay encoded until the very end of html2text. Decoded any earlier, "&lt;" would look like the start of a tag.
@@ -41,12 +79,12 @@ const safeAttr = (tag, name) => attr(tag, name).replace(/</g, '&lt;');
 
 /** One HTML table as a Markdown table. The first row is treated as the header. */
 function tableToMarkdown(html) {
-  const rows = [...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)]
-    .map((r) => [...r[1].matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/gi)].map((c) => inline(c[1]).replace(/\|/g, '\\|')))
+  const rows = [...pairs(html, '<tr', '</tr>')]
+    .map((r) => [...pairs(r.inside, '<t[hd]', '</t[hd]>')].map((c) => inline(c.inside).replace(/\|/g, '\\|')))
     .filter((r) => r.length);
   if (!rows.length) return '';
-  const width = Math.max(...rows.map((r) => r.length));
-  const line = (r) => `| ${[...r, ...Array(width - r.length).fill('')].join(' | ')} |`;
+  const width = Math.min(200, rows.reduce((most, r) => Math.max(most, r.length), 0)); // one very wide row mustn't widen thousands of others
+  const line = (r) => `| ${[...r, ...Array(Math.max(0, width - r.length)).fill('')].join(' | ')} |`;
   return `\n\n${[line(rows[0]), line(Array(width).fill('---')), ...rows.slice(1).map(line)].join('\n')}\n\n`;
 }
 
@@ -64,11 +102,11 @@ function itemLabel(n, style) {
 /** Lists with the numbers the page shows, and lists inside lists indented. */
 function listsToText(html) {
   const open = [];
-  return html.replace(/<(\/?)(ol|ul|li)\b[^>]*>/gi, (tag, close, name) => {
+  return tags(html, /<(\/?)(ol|ul|li)\b[^>]*>/gi, (tag, close, name) => {
     const list = open[open.length - 1];
     if (/^li$/i.test(name)) {
       if (close) return '';
-      const pad = INDENT.repeat(3 * Math.max(0, open.length - 1));
+      const pad = INDENT.repeat(3 * Math.min(20, Math.max(0, open.length - 1)));
       if (!list?.ordered) return `\n${pad}- `;
       const n = Number.parseInt(attr(tag, 'value'), 10) || list.next;
       list.next = n + 1;
@@ -82,12 +120,12 @@ function listsToText(html) {
 }
 
 /** "^3", "^(n+1)", "_1". Endings such as the "st" in 1st are ordinary text. */
-const raised = (mark) => (_m, _a, t) => {
+const raised = (mark) => ({ inside: t }) => {
   const text = inline(t);
   if (!written(t) || /^(st|nd|rd|th|tm)$/i.test(text)) return text;
   return /^[-+−]?[\p{L}\p{N}]+$/u.test(decodeEntities(text)) ? mark + text : `${mark}(${text})`;
 };
-const struck = (m, _a, t) => (written(t) ? `~~${t.trim()}~~` : '');
+const struck = ({ inside: t }) => (written(t) ? `~~${t.trim()}~~` : '');
 
 /**
  * Collapse Canvas HTML into readable text that keeps the structure a reader needs: headings, bold, links, lists,
@@ -96,36 +134,38 @@ const struck = (m, _a, t) => (written(t) ? `~~${t.trim()}~~` : '');
 export function html2text(input) {
   if (input === null || input === undefined || typeof input !== 'string') return input;
   let s = input.replace(/[\u0000\u0001]/g, '');
-  s = s.replace(/<!--[\s\S]*?-->/g, '');
-  s = s.replace(/<\s*(script|style|head|noscript)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '');
-  s = s.replace(/<sup(\s[^>]*)?>([\s\S]*?)<\/sup>/gi, raised('^'));
-  s = s.replace(/<sub(\s[^>]*)?>([\s\S]*?)<\/sub>/gi, raised('_'));
-  s = s.replace(/<(?:s|strike|del)(\s[^>]*)?>([\s\S]*?)<\/(?:s|strike|del)>/gi, struck);
-  s = s.replace(/<span(\s[^>]*line-through[^>]*)>([\s\S]*?)<\/span>/gi, struck);
-  s = s.replace(/<table[^>]*>[\s\S]*?<\/table>/gi, tableToMarkdown);
+  const comments = s.lastIndexOf('-->') + 3;
+  s = s.slice(0, comments).replace(/<!--[\s\S]*?-->/g, '') + s.slice(comments);
+  s = replacePairs(s, '<\\s*(script|style|head|noscript)', '<\\s*/\\s*NAME\\s*>', () => '');
+  s = replacePairs(s, '<sup(?=[\\s>])', '</sup>', raised('^'));
+  s = replacePairs(s, '<sub(?=[\\s>])', '</sub>', raised('_'));
+  s = replacePairs(s, '<(?:s|strike|del)(?=[\\s>])', '</(?:s|strike|del)>', struck);
+  s = replacePairs(s, '<span(?=\\s)', '</span>', struck, (tag) => /line-through/i.test(tag));
+  s = replacePairs(s, '<table', '</table>', ({ whole }) => tableToMarkdown(whole));
   // Finished code blocks wait outside the text, so nothing below touches their spaces.
   const blocks = [];
-  s = s.replace(/<pre[^>]*>([\s\S]*?)<\/pre>/gi, (_m, code) => {
+  s = replacePairs(s, '<pre', '</pre>', ({ inside: code }) => {
     const text = decodeEntities(stripTags(code.replace(/<br\s*\/?>/gi, '\n'))).replace(/\r\n?/g, '\n').replace(/^\s*\n/, '').trimEnd();
     return `\n\n\u0000${blocks.push(`\`\`\`\n${text}\n\`\`\``) - 1}\u0000\n\n`;
   });
-  s = s.replace(/<code[^>]*>([\s\S]*?)<\/code>/gi, (_m, code) => `\`${inline(code)}\``);
-  s = s.replace(/<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi, (_m, n, t) => `\n\n${'#'.repeat(Number(n))} ${inline(t)}\n\n`);
-  s = s.replace(/<(strong|b)(\s[^>]*)?>([\s\S]*?)<\/\1>/gi, (_m, _t, _a, t) => (written(t) ? `**${inline(t)}**` : ' '));
-  s = s.replace(/<(em|i)(\s[^>]*)?>([\s\S]*?)<\/\1>/gi, (_m, _t, _a, t) => (written(t) ? `_${inline(t)}_` : ' '));
-  s = s.replace(/<a\s[^>]*>[\s\S]*?<\/a>/gi, (m) => {
+  s = replacePairs(s, '<code', '</code>', ({ inside }) => `\`${inline(inside)}\``);
+  s = replacePairs(s, '<h([1-6])', '</hNAME>', ({ name: n, inside: t }) => `\n\n${'#'.repeat(Number(n))} ${inline(t)}\n\n`);
+  s = replacePairs(s, '<(strong|b)(?=[\\s>])', '</NAME>', ({ inside: t }) => (written(t) ? `**${inline(t)}**` : ' '));
+  s = replacePairs(s, '<(em|i)(?=[\\s>])', '</NAME>', ({ inside: t }) => (written(t) ? `_${inline(t)}_` : ' '));
+  s = replacePairs(s, '<a(?=\\s)', '</a>', ({ whole: m }) => {
     const href = safeAttr(m, 'href');
     const text = inline(m);
     if (!href || href.startsWith('#') || /^javascript:/i.test(href)) return text;
     return text && text !== href ? `[${text}](${href})` : href;
   });
-  s = s.replace(/<img\s[^>]*>/gi, (m) => { const alt = safeAttr(m, 'alt') || safeAttr(m, 'title'); return alt ? `[image: ${alt}]` : '[image]'; });
+  s = tags(s, /<img\s[^>]*>/gi, (m) => { const alt = safeAttr(m, 'alt') || safeAttr(m, 'title'); return alt ? `[image: ${alt}]` : '[image]'; });
   const media = (kind, m) => `[${kind}: ${[safeAttr(m, 'title'), safeAttr(m, 'src')].filter(Boolean).join(', ') || 'no address given'}]`;
-  s = s.replace(/<iframe\s[^>]*>[\s\S]*?<\/iframe>|<iframe\s[^>]*\/?>/gi, (m) => media('embedded content', m));
-  s = s.replace(/<(video|audio)\b[^>]*>[\s\S]*?<\/\1>/gi, (m, kind) => media(kind.toLowerCase(), m));
+  s = replacePairs(s, '<iframe(?=\\s)', '</iframe>', ({ whole }) => media('embedded content', whole));
+  s = tags(s, /<iframe\s[^>]*>/gi, (m) => media('embedded content', m));
+  s = replacePairs(s, '<(video|audio)\\b', '</NAME>', ({ whole, name }) => media(name, whole));
   s = listsToText(s);
-  s = s.replace(/<dt[^>]*>/gi, '\n').replace(/<dd[^>]*>/gi, `\n${INDENT.repeat(3)}`);
-  s = s.replace(/<hr[^>]*>/gi, '\n\n---\n\n');
+  s = tags(tags(s, /<dt[^>]*>/gi, '\n'), /<dd[^>]*>/gi, `\n${INDENT.repeat(3)}`);
+  s = tags(s, /<hr[^>]*>/gi, '\n\n---\n\n');
   s = s.replace(/<br\s*\/?>/gi, '\n');
   s = s.replace(/<\/(p|div|h[1-6]|blockquote|section|article|dl)>/gi, '\n\n');
   s = s.replace(/<\/tr>/gi, '\n');
@@ -141,7 +181,7 @@ export function html2text(input) {
 /** Text for a Canvas box that reads HTML. Plain text gets paragraphs, and "x < 5" stays readable; HTML is left as it is. */
 export function textToHtml(text) {
   const s = String(text ?? '');
-  if (/<\/?(p|br|div|span|strong|em|b|i|u|a|ul|ol|li|h[1-6]|table|tr|td|th|blockquote|pre|code|img|hr|sup|sub)(\s[^>]*)?\/?>/i.test(s)) return s;
+  if (/<\/?(p|br|div|span|strong|em|b|i|u|a|ul|ol|li|h[1-6]|table|tr|td|th|blockquote|pre|code|img|hr|sup|sub)(\s[^>]*)?\/?>/i.test(s.slice(0, s.lastIndexOf('>') + 1))) return s;
   const safe = s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r\n?/g, '\n').trim();
   return safe.split(/\n\s*\n/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('\n');
 }
@@ -160,7 +200,7 @@ const FENCE_CLOSE = `<<<END_CANVAS_CONTENT ${CODE}>>>`;
 // and only the marker itself is removed from the original. Everything else stays exactly as written.
 const INVISIBLE = /[­͏؜ᅟᅠ឴឵᠋-᠏​-‏‪-‮⁠-⁯ㅤ︀-️﻿ﾠ]/u;
 const LOOK_ALIKE = { '‹': '<', '›': '>', '«': '<', '»': '>', '〈': '<', '〉': '>', '⟨': '<', '⟩': '>', '〈': '<', '〉': '>', '《': '<', '》': '>', '❮': '<', '❯': '>', '˂': '<', '˃': '>' };
-const MARKER = /<{2,}\s*\/?\s*(?:end_)?canvas_content\b[^<>]{0,400}>{2,}/;
+const MARKER = /(?<!<)<{2,}[\s/]*(?:end_)?canvas_content\b[^<>]{0,400}>{2,}/;
 
 /** The text folded the way a reader would see it, with where each folded character came from in the original. */
 function folded(text) {

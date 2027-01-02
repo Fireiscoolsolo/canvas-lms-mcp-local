@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 import { extractFileText, kindOf, officeXmlText } from '../../core/file-text.js';
+import { connect, BASE } from './fake-canvas.js';
 
 /** The smallest valid PDF with one line of text, with correct cross-reference offsets. */
 function tinyPdf(line) {
@@ -115,4 +116,29 @@ test('a crafted Office file cannot stall the reader', () => {
   for (const bit of ['<w:t ', '<w:tabs>', '<mc:Fallback>', '<w:footnoteReference ']) officeXmlText(bit.repeat(300000), 'w:t', 'w:p');
   assert.ok(Date.now() - start < 5000);
   assert.equal(officeXmlText('<w:p><w:t>a&#x999999;b</w:t></w:p>', 'w:t', 'w:p'), 'ab');
+});
+
+test('a Word table with a very wide row is read in a moment', () => {
+  const from = performance.now();
+  const wide = officeXmlText(`<w:tr>${'<w:tc><w:p><w:t>x</w:t></w:p></w:tc><w:tc></w:tc>'.repeat(100000)}</w:tr>`, 'w:t', 'w:p');
+  assert.ok(wide.startsWith('x | | x | | x') && wide.endsWith('x |'), wide.slice(-20));
+  assert.ok(performance.now() - from < 3000, `took ${Math.round(performance.now() - from)} ms`);
+});
+
+test('a file that is one long row of spaces, or a very wide row of empty cells, is read in a moment', async () => {
+  const { client, close } = await connect({ override: (_m, p) => (p === '/files/7' ? { body: { id: '7', display_name: 'notes.txt', 'content-type': 'text/plain', size: 200001, url: `${BASE}/files/7/download` } } : p === '/files/7/download' || p.endsWith('/files/7/download') ? { body: `${' '.repeat(200000)}end  \t\r\n  two \t\nthree` } : null) });
+  try {
+    const from = performance.now();
+    const r = await client.callTool({ name: 'read_course_file', arguments: { file_id: '7', offset: 0 } });
+    assert.match(JSON.parse(r.content[0].text).text, /\nend  \t\r\n  two\nthree\n/);
+    assert.ok(performance.now() - from < 3000, `took ${Math.round(performance.now() - from)} ms`);
+  } finally { await close(); }
+  const sheets = new JSZip();
+  sheets.file('xl/workbook.xml', '<workbook><sheets><sheet name="Data" r:id="a"/></sheets></workbook>');
+  sheets.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="a" Target="worksheets/sheet1.xml"/></Relationships>');
+  sheets.file('xl/worksheets/sheet1.xml', `<worksheet><sheetData><row>${'<c/>'.repeat(60000)}<c><v>7</v></c><c/></row><row><c r="${'1'.repeat(200000)}A"><v>8</v></c></row></sheetData></worksheet>`);
+  const from = performance.now();
+  const r = await extractFileText(await sheets.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }), { name: 'data.xlsx' });
+  assert.match(r.text, /\| 7\n.*8$/);
+  assert.ok(performance.now() - from < 3000, `took ${Math.round(performance.now() - from)} ms`);
 });
