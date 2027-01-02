@@ -240,7 +240,8 @@ export function createShared({ canvas, cfg, dates, fileLink = localFileLink, fet
   function assertNotPrivate(abs) {
     const real = realPath(abs);
     const saved = cfg.downloadDir ? realPath(cfg.downloadDir) : null;
-    const settings = privateDirs.some((d) => isInside(realPath(d), real)) && !(saved && isInside(saved, real));
+    // A download folder inside the settings folder is fine. Settings inside the download folder stay private.
+    const settings = privateDirs.map(realPath).some((d) => isInside(d, real) && !(saved && isInside(d, saved) && isInside(saved, real)));
     const holdsToken = Boolean(cfg.tokenFile) && realPath(cfg.tokenFile) === real;
     const looksPrivate = (p) => PRIVATE_NAMES.test(path.basename(p)) || PRIVATE_FOLDERS.some((f) => p.replace(/\\/g, '/').toLowerCase().includes(f));
     if (settings || holdsToken || looksPrivate(abs) || looksPrivate(real)) {

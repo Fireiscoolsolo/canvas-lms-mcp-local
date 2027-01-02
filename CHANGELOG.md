@@ -39,6 +39,7 @@ All notable changes to `canvas-lms-mcp-local`. The tools are shared with the Rem
 - **The question before a change shows everything:** the whole message, every person, the group and the course. A question that fails, times out or is answered after Stop sends nothing. If the file or the due date changed while it was open, it asks again.
 - Work Canvas wouldn't count is refused before anything is uploaded.
 - The token never shows up in an error. Files that hold a Canvas token or other sign-ins are never uploaded, whatever they are called.
+- On a shared Mac or Linux computer, only you can read what the server remembers between runs.
 - No tool can reach the Canvas addresses that hand out sign-ins or tokens, or the codes parents use to follow your grades.
 - A file on another computer in the network isn't opened: copy it to this computer first. A home folder your school keeps on its server still works.
 - Ticking off a module item asks first, because the teacher can see it.

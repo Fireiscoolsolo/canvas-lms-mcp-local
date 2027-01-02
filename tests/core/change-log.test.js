@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createStateStore } from '../../core/state.js';
 import { connect, tokenIn } from './fake-canvas.js';
 import { createChangeLog, changeLogSetting, CHANGE_LOG_FILE, OLD_CHANGE_LOG_FILE } from '../../core/change-log.js';
 
@@ -134,4 +135,23 @@ test('the change log can never be uploaded to Canvas', async () => {
     }
     assert.ok(!calls.some((c) => c.method === 'POST'), 'nothing was sent');
   } finally { await close(); }
+});
+
+test('what the server remembers is readable only by you, like the list of changes', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canvas-state-'));
+  const real = { mkdirSync: fs.mkdirSync, writeFileSync: fs.writeFileSync };
+  const modes = [];
+  fs.mkdirSync = (p, o) => { modes.push(o.mode); return real.mkdirSync(p, o); };
+  fs.writeFileSync = (p, d, o) => { modes.push(o?.mode); return real.writeFileSync(p, d, o); };
+  try {
+    const store = createStateStore(path.join(dir, 'state'));
+    store.set('a', 1);
+    assert.deepEqual(modes, [0o700, 0o600]);
+    if (process.platform !== 'win32') assert.deepEqual([path.dirname(store.file), store.file].map((f) => fs.statSync(f).mode & 0o777), [0o700, 0o600]);
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'state')), ['state.json'], 'no temp file stays behind');
+    assert.equal(createStateStore(path.join(dir, 'state')).get('a'), 1);
+  } finally {
+    Object.assign(fs, real);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

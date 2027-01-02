@@ -547,6 +547,21 @@ test('a file in a download folder inside the settings folder can still be upload
   }
 });
 
+test('a settings folder inside the download folder, as in the Docker image, stays private', async () => {
+  const { client, dir, close } = await connect({ override: uploadHandshake, env: (d) => ({ CANVAS_DOWNLOAD_DIR: d }) });
+  try {
+    fs.mkdirSync(path.join(dir, 'state'), { recursive: true });
+    for (const [rel, want] of [[['state', 'state.json'], /private file/], [['state', 'notes.txt'], /private file/], [['BIO-101', 'state.json'], /DRY RUN/]]) {
+      const f = path.join(dir, ...rel);
+      fs.mkdirSync(path.dirname(f), { recursive: true });
+      fs.writeFileSync(f, '{}');
+      assert.match(text(await client.callTool({ name: 'upload_to_my_files', arguments: { file_path: f } })), want, rel.join('/'));
+    }
+  } finally {
+    await close();
+  }
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 // Confirmation. The model can set any argument, so nothing it sends may stand in for a person saying yes.
 // ---------------------------------------------------------------------------------------------------------------
