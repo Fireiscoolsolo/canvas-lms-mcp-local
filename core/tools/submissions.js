@@ -52,7 +52,7 @@ export default function register(ctx) {
       const days = a.days || 14;
       const since = new Date(Date.now() - days * 86400000);
       const recent = (t) => Boolean(t) && new Date(t) >= since;
-      const courses = a.course_id ? [await canvas.get(`/courses/${a.course_id}`, null, { ttl: 300000 })] : await activeCourses(40);
+      const courses = a.course_id ? [await canvas.get(`/courses/${a.course_id}`, null, { ttl: 300000 })] : await activeCourses();
       // Every course is asked, because a teacher can comment without giving a grade, and Canvas's list of graded work
       // doesn't show that. graded_since would leave those comments out too.
       const part = parts();

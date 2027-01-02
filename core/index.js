@@ -160,10 +160,10 @@ export function createCanvasServer({
   // Prompts (the AI app's prompt menu) and resources (its attach menu). Neither adds tools.
   const on = new Set(reg.registry.map((t) => t.name));
   const prompts = registerPrompts(recorder, {
-    listCourseNames: async () => (ready() ? (await canvas.paginate('/courses', { enrollment_state: 'active' }, { max: 60, ttl: 60000 })).map((c) => c.name) : []),
+    listCourseNames: async () => (ready() ? (await shared.activeCourses()).map((c) => c.name) : []),
     isOn: (name) => on.has(name),
   });
-  registerResources(recorder, { canvas, html2text, fence, ready, setupProblem: reg.setupProblem, dueWork: shared.dueWork, friendly: dates.friendly, announcements: shared.announcements, today: () => dates.dayKey(new Date()), showFile: ctx.showFile });
+  registerResources(recorder, { canvas, activeCourses: shared.activeCourses, html2text, fence, ready, setupProblem: reg.setupProblem, dueWork: shared.dueWork, friendly: dates.friendly, announcements: shared.announcements, today: () => dates.dayKey(new Date()), showFile: ctx.showFile });
 
   if (reg.leftOut.length) {
     for (const [method, [, config]] of registered) {

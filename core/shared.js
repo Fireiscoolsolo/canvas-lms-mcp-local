@@ -388,9 +388,8 @@ export function createShared({ canvas, cfg, dates, fileLink = localFileLink, fet
     };
   }
 
-  async function activeCourses(max = 40) {
-    return canvas.paginate('/courses', { enrollment_state: 'active', include: ['term', 'total_scores'] }, { max, ttl: 300000 });
-  }
+  /** The one list of active courses. Every part asks for the same one, so Canvas is asked once in five minutes. */
+  const activeCourses = () => canvas.paginate('/courses', { enrollment_state: 'active', include: ['term', 'total_scores'] }, { max: 60, ttl: 300000 });
 
   const me = () => canvas.get('/users/self', null, { ttl: 3600000 });
 

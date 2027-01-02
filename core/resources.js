@@ -5,12 +5,10 @@ import { addDays } from './format.js';
 import { statusText } from './shared.js';
 
 /**
- * deps: canvas (the Canvas client), html2text, fence, dueWork, friendly, announcements, showFile (read_course_file), and ready() which is false while the token or address
- * is missing, so listing returns nothing instead of an error.
+ * deps: canvas (the Canvas client), showFile (read_course_file), helpers from shared.js and text.js, and ready(), which is
+ * false while the token or address is missing, so listing returns nothing instead of an error.
  */
-export function registerResources(server, { canvas, html2text, fence, ready, setupProblem, dueWork, friendly, announcements, today, showFile }) {
-  const activeCourses = () => canvas.paginate('/courses', { enrollment_state: 'active' }, { max: 60, ttl: 60000 });
-
+export function registerResources(server, { canvas, activeCourses, html2text, fence, ready, setupProblem, dueWork, friendly, announcements, today, showFile }) {
   /** Resource IDs land in a request path, so anything that isn't an ID is refused here as it is for tools. */
   const need = (...ids) => {
     const problem = setupProblem() || (ids.every((id) => /^[\w~:.-]+$/.test(id) && !/^\.+$/.test(id)) ? null : 'That isn\'t a Canvas ID.');

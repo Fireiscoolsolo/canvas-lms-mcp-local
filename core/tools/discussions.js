@@ -145,7 +145,7 @@ export default function register(ctx) {
     try {
       return { account: 'self', rows: await canvas.paginate('/accounts/self/account_notifications', null, { max: 50, ttl: 300000 }) };
     } catch (e) {
-      const courses = await activeCourses(5).catch(() => []);
+      const courses = await activeCourses().catch(() => []);
       const root = courses.find((c) => c.root_account_id || c.account_id);
       if (!root) throw e;
       const account = root.root_account_id || root.account_id;

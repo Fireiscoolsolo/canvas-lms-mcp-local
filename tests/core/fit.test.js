@@ -232,6 +232,16 @@ test('the certificates this computer trusts are added to Node\'s own, where Node
   trustSystemCertificates({ ...tls, getCACertificates: () => { throw new Error('no store'); } });
 });
 
+test('the list of active courses is asked for once, whichever part needs it', async () => {
+  const { client, calls, close } = await connect();
+  try {
+    await client.listResources();
+    await client.callTool({ name: 'grep_all_courses', arguments: { query: 'zzz' } });
+    await client.callTool({ name: 'list_overdue_assignments', arguments: {} });
+    assert.equal(calls.filter((c) => c.path === '/courses').length, 1);
+  } finally { await close(); }
+});
+
 test('questions about every course ask about three courses at once, and answer in the order of the courses', async () => {
   let now = 0;
   let most = 0;

@@ -2,7 +2,7 @@
 import { z } from 'zod';
 
 export default function register(ctx) {
-  const { tool, canvas, ok, fence, fenceProse, html2text, COURSE, LIMIT, BASE, parts, omitEmpty } = ctx;
+  const { tool, canvas, ok, fence, fenceProse, html2text, COURSE, LIMIT, BASE, activeCourses, parts, omitEmpty } = ctx;
 
   const M = 'search';
 
@@ -67,7 +67,7 @@ export default function register(ctx) {
     name: 'grep_all_courses', group: M,
     schema: { query: z.string(), limit: LIMIT },
     handler: async (a, { progress }) => {
-      const active = await canvas.paginate('/courses', { enrollment_state: 'active' }, { max: 40 });
+      const active = await activeCourses();
       const courses = active.slice(0, 20);
       const part = parts();
       let started = 0;

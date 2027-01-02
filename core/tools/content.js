@@ -238,7 +238,7 @@ export default function register(ctx) {
     },
     handler: async (a, { progress }) => {
       const want = a.per_course || 3;
-      const all = a.course_id ? [await canvas.get(`/courses/${a.course_id}`, null, { ttl: 300000 })] : await activeCourses(40);
+      const all = a.course_id ? [await canvas.get(`/courses/${a.course_id}`, null, { ttl: 300000 })] : await activeCourses();
       const courses = all.slice(0, 10);
       const out = []; // by position, because the courses are read side by side
       let started = 0;

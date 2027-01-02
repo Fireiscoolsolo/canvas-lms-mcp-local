@@ -561,7 +561,7 @@ export default function register(ctx) {
   });
 
   const exportAll = async (a, { progress }) => {
-    const courses = a.course_ids?.length ? a.course_ids.map((id) => ({ id })) : await activeCourses(40);
+    const courses = a.course_ids?.length ? a.course_ids.map((id) => ({ id })) : await activeCourses();
     const queued = [], failed = [];
     for (const [i, c] of courses.entries()) {
       progress(i, courses.length, `Queuing course ${c.name || c.id}`);
@@ -573,7 +573,7 @@ export default function register(ctx) {
     return ok(omitEmpty({ queued, failed, next: 'Canvas packages each course in the background (a few minutes each). Check one with get_content_export (course_id, export_id) and download it from the link it gives, or run export_course_archive for a course to wait and download in one step.' }), `Queued ${queued.length} course export${queued.length === 1 ? '' : 's'}.`);
   };
   exportAll.preview = async (a) => {
-    const courses = a.course_ids?.length ? a.course_ids : (await activeCourses(40)).map((c) => `${c.name} (${c.id})`);
+    const courses = a.course_ids?.length ? a.course_ids : (await activeCourses()).map((c) => `${c.name} (${c.id})`);
     return { action: `Ask Canvas to package ${courses.length} course${courses.length === 1 ? '' : 's'} as archive files`, courses, note: 'Nothing in the courses changes and nobody else is notified; it just creates export files you can download.' };
   };
   tool({ name: 'export_all_courses', group: N, write: true, confirm: true, description: 'Ask Canvas to package every active course (or the ones you pick) as a downloadable .zip archive, in one step. Nothing in the courses changes. Use before the term ends.', schema: { course_ids: z.array(z.string()).optional().describe('Course IDs; omit for all active courses.') }, handler: exportAll });
