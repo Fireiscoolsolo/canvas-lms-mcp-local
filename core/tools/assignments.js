@@ -1,5 +1,6 @@
 // Assignments. Registered by core/index.js; ctx carries the shared client, helpers and config.
 import { z } from 'zod';
+import { statusText } from '../shared.js';
 
 export default function register(ctx) {
   const { tool, get, canvas, ok, localize, relativeDue, iso, daysFromNow, ID, COURSE, LIMIT, ASSIGN_FIELDS, SUB_FIELDS, pick, omitEmpty, fence, html2text, friendly, dueWork, parts, activeCourses, checkpointDates } = ctx;
@@ -116,13 +117,6 @@ export default function register(ctx) {
       for (const id of fileIds) {
         try { const f = await canvas.get(`/files/${id}`, null, { ttl: 600000 }); files.push({ file_id: f.id, name: f.display_name, size_kb: Math.round((f.size || 0) / 1024), read_it_with: 'read_course_file' }); } catch { closed++; }
       }
-      const s = asg.submission || {};
-      const offline = (asg.submission_types || []).length > 0 && asg.submission_types.every((t) => t === 'on_paper' || t === 'none');
-      const status = s.redo_request ? 'your teacher asked you to redo this and hand it in again'
-        : s.excused ? 'excused'
-        : s.workflow_state === 'graded' && s.score == null && !s.grade ? "graded, but your teacher hasn't released the grade yet"
-        : s.workflow_state === 'graded' ? `graded: ${s.score ?? s.grade}${asg.points_possible ? ` / ${asg.points_possible}` : ''}`
-        : s.submitted_at ? `submitted ${friendly(s.submitted_at)}, not graded yet` : s.missing ? 'missing' : offline ? 'handed in outside Canvas, so Canvas can\'t tell whether you did it' : 'not submitted yet';
       const rubric = (asg.rubric || []).map((c) => omitEmpty({
         criterion: c.description, points: c.points,
         details: c.long_description ? fence(html2text(c.long_description), 'rubric criterion') : undefined,
@@ -135,10 +129,10 @@ export default function register(ctx) {
         due: friendly(asg.due_at) || (both.length ? 'in parts: see due_dates' : 'no due date'), due_at: asg.due_at, due_dates: both.length ? both : undefined,
         available_from: friendly(asg.unlock_at), closes: friendly(asg.lock_at),
         locked: asg.locked_for_user ? (asg.lock_explanation ? fence(html2text(asg.lock_explanation), 'why it is locked') : true) : undefined,
-        your_status: status,
+        your_status: statusText(asg, friendly),
         how_to_submit: types,
         allowed_file_types: asg.allowed_extensions?.length ? asg.allowed_extensions : undefined,
-        attempts: asg.allowed_attempts && asg.allowed_attempts > 0 ? `${s.attempt || 0} of ${asg.allowed_attempts} used` : 'unlimited',
+        attempts: asg.allowed_attempts && asg.allowed_attempts > 0 ? `${asg.submission?.attempt || 0} of ${asg.allowed_attempts} used` : 'unlimited',
         group_assignment: asg.group_category_id ? 'Yes: one submission counts for your whole group.' : undefined,
         peer_reviews: asg.peer_reviews ? omitEmpty({ required: true, how_many: asg.peer_review_count, assigned_on: friendly(asg.peer_reviews_assign_at) }) : undefined,
         late_policy: describeLatePolicy(policy) || (aboutLate.length ? "Canvas doesn't show the late policy to students. The syllabus says this about late work:" : "Canvas doesn't show the late policy to students. Check the syllabus or ask your teacher."),

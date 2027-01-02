@@ -2,6 +2,7 @@
 // pages, files and announcements from the last weeks. Resources add no tools. Text other people wrote is fenced, like tool output.
 import { ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { addDays } from './format.js';
+import { statusText } from './shared.js';
 
 /**
  * deps: canvas (the Canvas client), html2text, fence, dueWork, friendly, announcements, showFile (read_course_file), and ready() which is false while the token or address
@@ -128,15 +129,12 @@ export function registerResources(server, { canvas, html2text, fence, ready, set
     async (uri, { course_id: courseId, assignment_id: assignmentId }) => {
       need(courseId, assignmentId);
       const a = await canvas.get(`/courses/${courseId}/assignments/${assignmentId}`, { include: ['submission'] });
-      const s = a.submission || {};
-      const status = s.excused ? 'excused' : s.workflow_state === 'graded' && s.score == null && !s.grade ? "graded, but your teacher hasn't released the grade yet" : s.workflow_state === 'graded' ? `graded: ${s.score ?? ''}${a.points_possible ? `/${a.points_possible}` : ''}`
-        : s.submitted_at ? 'submitted, not graded yet' : s.missing ? 'missing' : 'not submitted';
       const lines = [
         `Assignment: ${a.name}`,
         `Due: ${friendly(a.due_at) || 'no due date'}`,
         `Points: ${a.points_possible ?? 'not set'}`,
         `Submit as: ${(a.submission_types || []).join(', ') || 'not set'}`,
-        `Your status: ${status}`,
+        `Your status: ${statusText(a, friendly)}`,
         `Link: ${a.html_url}`,
         '',
         a.description ? fence(html2text(a.description), `assignment: ${a.name}`) : 'No instructions were written for this assignment.',

@@ -26,6 +26,7 @@ All notable changes to `canvas-lms-mcp-local`. The tools are shared with the Rem
 - **Dates in your own time zone.** Today ends at 11:59 PM, also when the clocks change. Work that is excused, graded or checked off isn't planned or counted, and announcements aren't "due".
 - **A clear note when Canvas refuses something.** A part that couldn't be read is named and its number left out, and a refused token is an error, never "nothing due".
 - "What's new" reads on until your last check, and says when it had to stop.
+- An assignment you attach shows letter grades, and says when your teacher asked you to redo it.
 - Teacher text keeps its question numbers, powers, code and lists. Files in any alphabet are read.
 - Search finds words in any order and the words students use, covers the syllabus and modules, and says what it couldn't read.
 - A group discussion post goes to your own group, and the note to your teacher arrives where Canvas shows it.

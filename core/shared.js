@@ -235,6 +235,17 @@ localFileLink.folders = true;
 /** Whether the student still has something to do for a To Do item: handed in counts as done, unless the teacher asked for it again. */
 export const stillToDo = (i) => { const s = i.submissions || {}; return Boolean(s.redo_request) || !(s.submitted || s.excused || s.graded || i.planner_override?.marked_complete); };
 
+/** Where the student's own work on an assignment stands, in words. */
+export function statusText(asg, friendly) {
+  const s = asg.submission || {};
+  const offline = (asg.submission_types || []).length > 0 && asg.submission_types.every((t) => t === 'on_paper' || t === 'none');
+  return s.redo_request ? 'your teacher asked you to redo this and hand it in again'
+    : s.excused ? 'excused'
+    : s.workflow_state === 'graded' && s.score == null && !s.grade ? "graded, but your teacher hasn't released the grade yet"
+    : s.workflow_state === 'graded' ? `graded: ${s.score == null ? s.grade : `${s.score}${asg.points_possible ? ` / ${asg.points_possible}` : ''}`}`
+    : s.submitted_at ? `submitted ${friendly(s.submitted_at)}, not graded yet` : s.missing ? 'missing' : offline ? 'handed in outside Canvas, so Canvas can\'t tell whether you did it' : 'not submitted yet';
+}
+
 export function createShared({ canvas, cfg, dates, fileLink = localFileLink, fetchImpl = fetch, privateDirs = [], downloadLimitBytes = DOWNLOAD_LIMIT_BYTES }) {
   /** Refuse a file that holds keys, sign-ins or this server's own settings. Files saved to the download folder are fine. */
   function assertNotPrivate(abs) {

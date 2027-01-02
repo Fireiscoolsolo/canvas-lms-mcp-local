@@ -276,3 +276,25 @@ test('rubric scores in a peer review go through the rubric, or nothing is sent',
     await s.close();
   }
 });
+
+test('an attached assignment says where your work stands in the same words as the assignment brief', async () => {
+  const cases = [
+    [{ submission: { workflow_state: 'graded', score: 8, redo_request: true } }, /asked you to redo/],
+    [{ submission: {}, submission_types: ['on_paper'] }, /handed in outside Canvas/],
+    [{ submission: { workflow_state: 'graded', score: null, grade: 'B+' } }, /^graded: B\+$/],
+    [{ submission: { workflow_state: 'graded', score: 8, grade: '8' } }, /^graded: 8 \/ 10$/],
+    [{ submission: { workflow_state: 'graded', score: null } }, /hasn't released the grade/],
+    [{ submission: { submitted_at: '2026-11-02T12:00:00Z' } }, /^submitted .*Nov 2.*, not graded yet$/],
+    [{ submission: { missing: true } }, /^missing$/],
+    [{}, /^not submitted yet$/],
+  ];
+  for (const [extra, want] of cases) {
+    const { client, close } = await connect({ override: (method, p) => (p === '/courses/1/assignments/2' ? { body: { id: '2', name: 'Essay', points_possible: 10, submission_types: ['online_upload'], ...extra } } : null) });
+    try {
+      const attached = (await client.readResource({ uri: 'canvas://courses/1/assignments/2' })).contents[0].text;
+      const brief = JSON.parse((await client.callTool({ name: 'assignment_brief', arguments: { course_id: '1', assignment_id: '2' } })).content[0].text);
+      assert.match(brief.your_status, want);
+      assert.equal(/Your status: (.*)/.exec(attached)[1], brief.your_status);
+    } finally { await close(); }
+  }
+});

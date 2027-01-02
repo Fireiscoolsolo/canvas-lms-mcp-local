@@ -345,7 +345,7 @@ test('a syllabus and an assignment can be attached to a chat', async () => {
     assert.match(syllabus, /syllabus: Sample 1/, 'the words of the course are fenced off, like tool output');
     const assignment = await text('canvas://courses/1/assignments/2');
     assert.match(assignment, /Points: 10/);
-    assert.match(assignment, /Your status: graded: 9\/10/);
+    assert.match(assignment, /Your status: graded: 9 \/ 10/);
     assert.match(assignment, /Do the .*reading/);
     await assert.rejects(client.readResource({ uri: 'canvas://courses/..%2Fusers/syllabus' }), /isn't a Canvas ID/);
   } finally { await close(); }
