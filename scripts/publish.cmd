@@ -1,5 +1,7 @@
 @echo off
 setlocal
+rem Started from PowerShell 7, this names modules that Windows PowerShell can't load. Without it, Get-FileHash is found.
+set "PSModulePath="
 title Canvas publish
 rem A fixed release of the MCP Registry publisher, checked against the SHA-256 GitHub lists for it (mcp-publisher.json).
 cd /d "%~dp0"
