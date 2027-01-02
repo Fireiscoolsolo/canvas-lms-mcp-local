@@ -1,40 +1,7 @@
 // Starts the server the way an MCP client does (stdio) and checks it lists every tool with clean protocol output.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-
-/** The server in a folder of its own, signed in to by a small client. `noise` is what it prints that isn't protocol. */
-async function start(t, env) {
-  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'canvas-stdio-')); // so a .env in the repo is never read
-  const child = spawn(process.execPath, [path.join(ROOT, 'index.js')], {
-    cwd, env: { ...process.env, CANVAS_STATE_DIR: cwd, CANVAS_MCP_TRANSPORT: 'stdio', ...env }, stdio: ['pipe', 'pipe', 'ignore'],
-  });
-  const gone = new Promise((r) => { child.once('exit', r); });
-  t.after(async () => { child.kill(); await gone; fs.rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); });
-  let buf = '';
-  let id = 0;
-  const noise = [];
-  const pending = new Map();
-  child.stdout.on('data', (d) => {
-    buf += d;
-    const lines = buf.split('\n');
-    buf = lines.pop();
-    for (const line of lines.filter((l) => l.trim())) {
-      try { const m = JSON.parse(line); pending.get(m.id)?.(m); } catch { noise.push(line); }
-    }
-  });
-  const send = (m) => child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`);
-  const rpc = (method, params) => new Promise((resolve) => { const i = ++id; pending.set(i, resolve); send({ id: i, method, params }); });
-  const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } });
-  send({ method: 'notifications/initialized' });
-  return { rpc, init, noise };
-}
+import { start } from './fake-canvas.js';
 
 test('server starts over stdio and lists all tools', { timeout: 30000 }, async (t) => {
   const { rpc, init, noise } = await start(t, { CANVAS_API_TOKEN: 'test-token', CANVAS_BASE_URL: 'https://example.invalid' });

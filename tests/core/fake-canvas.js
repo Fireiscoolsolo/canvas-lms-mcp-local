@@ -1,12 +1,16 @@
 // A stand-in for the Canvas API: a fetch() that answers any path with plausible, made-up data (no real names,
-// tokens or schools), and an in-memory MCP client connected to a server built on it. Used by the core tests.
+// tokens or schools), an in-memory MCP client connected to a server built on it, and a client for the real server over
+// stdin. Used by the core tests.
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createCanvasServer } from '../../core/index.js';
 
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const BASE = 'https://canvas.example.edu';
 const STARTED = Date.now(); // fixed, so a record reads the same on every request, as it does in Canvas
 const soon = (h) => new Date(STARTED + h * 3600000).toISOString();
@@ -84,6 +88,36 @@ export async function connect({ env = {}, calls = [], override, clientCapabiliti
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([built.server.connect(a), client.connect(b)]);
   return { client, built, calls, dir, close: async () => { await client.close(); fs.rmSync(dir, { recursive: true, force: true }); } };
+}
+
+/**
+ * The server as an app starts it, over stdin, with a small client. It gets a folder of its own (`dir`) as home and to
+ * start in, so a .env in the repo is never read. `noise` is what it prints that isn't protocol, and `from` the
+ * environment it starts with.
+ */
+export async function start(t, env, { node = process.execPath, file = path.join(ROOT, 'index.js'), from = process.env } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canvas-stdio-'));
+  const child = spawn(node, [file], { cwd: dir, env: { ...from, HOME: dir, USERPROFILE: dir, CANVAS_STATE_DIR: dir, CANVAS_MCP_TRANSPORT: 'stdio', ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
+  const gone = new Promise((r) => { child.once('exit', r); });
+  t.after(async () => { child.kill(); await gone; fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); });
+  let buf = '';
+  let id = 0;
+  const noise = [];
+  const pending = new Map();
+  child.stderr.resume();
+  child.stdout.on('data', (d) => {
+    buf += d;
+    const lines = buf.split('\n');
+    buf = lines.pop();
+    for (const line of lines.filter((l) => l.trim())) {
+      try { const m = JSON.parse(line); pending.get(m.id)?.(m); } catch { noise.push(line); }
+    }
+  });
+  const send = (m) => child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`);
+  const rpc = (method, params) => new Promise((resolve) => { const i = ++id; pending.set(i, resolve); send({ id: i, method, params }); });
+  const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } });
+  send({ method: 'notifications/initialized' });
+  return { child, dir, rpc, init, noise };
 }
 
 /** The token a dry run hands back, for apps that can't ask the user themselves. */
