@@ -96,7 +96,7 @@ h2{font-size:clamp(1.6rem,3.4vw,2.2rem);letter-spacing:-.025em;margin:8px 0 12px
 nav .links a,footer a{padding:4px 0}
 footer{line-height:2;border-top:1px solid var(--border);padding:36px 0;color:var(--muted);font-size:.9rem;text-align:center}
 .ico{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
-.btn.primary,.plan .badge:not(.alt),.step::before,.tabs button[aria-selected="true"],.host .st.on{color:var(--on-accent)}
+.btn.primary,.plan .badge:not(.alt){color:var(--on-accent)}
 p a:not(.btn),li a,td a{text-decoration:underline}
 .skip{position:absolute;left:-9999px}
 .skip:focus{left:12px;top:12px;z-index:20;background:var(--surface);color:var(--text);padding:10px 16px;border-radius:8px;border:2px solid var(--accent)}
@@ -104,6 +104,11 @@ p a:not(.btn),li a,td a{text-decoration:underline}
 details{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 18px;margin:10px 0}
 summary{cursor:pointer;font-weight:600}
 details p{color:var(--muted);margin:10px 0 2px}
+.tbl{overflow-x:auto;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.93rem}
+th,td{text-align:left;padding:11px 16px;border-bottom:1px solid var(--border);vertical-align:top}
+th{background:var(--surface-2);font-weight:600;font-size:.82rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+tr:last-child td{border-bottom:0}
 details .tbl{margin-top:12px}
 @media (max-width:720px){nav{position:static}nav .wrap{height:auto;flex-wrap:wrap;gap:6px 16px;padding-top:10px;padding-bottom:10px}nav .links{margin-left:0;flex-wrap:wrap;overflow:visible;gap:6px 16px}}
 </style>
@@ -117,9 +122,9 @@ details .tbl{margin-top:12px}
 <nav><div class="wrap">
   <a class="brand" href="#"><img src="../icon-small.png" alt="" width="28" height="28"><span>Canvas MCP Installer Assistant</span></a>
   <div class="links">
-    <a href="#features" class="hide-sm">Features</a>
+    <a href="#features">Features</a>
     <a href="#pricing">Free vs $5</a>
-    <a href="#faq" class="hide-sm">FAQ</a>
+    <a href="#faq">FAQ</a>
     <a href="https://github.com/Fireiscoolsolo/canvas-lms-mcp-local">GitHub</a>
     <button class="theme" id="theme" aria-label="Dark mode" aria-pressed="false">◐</button>
   </div>
