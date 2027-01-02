@@ -7,11 +7,12 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { PassThrough } from 'node:stream';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parse as parseToml } from 'smol-toml';
 import { APPS, entryFor, writeEntry, readEntry, commandLine } from '../lib/apps.js';
-import { doctor, nodeAdvice, parseArgs } from '../cli.js';
+import { doctor, nodeAdvice, parseArgs, prompter } from '../cli.js';
 import { readStoredToken } from '../core/token-store.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -401,4 +402,26 @@ test('doctor looks at every school', async (t) => {
   const shared = await run(['doctor', '--report', '--quick'], { env: l.env });
   assert.match(shared.out, /canvas-lms-mcp-local/);
   assert.doesNotMatch(shared.out, /college/i, 'the name you gave a school may say which school it is');
+});
+
+test('a pasted token never shows on the screen, not even with the up arrow at the next question', async () => {
+  const input = Object.assign(new PassThrough(), { isTTY: true, setRawMode() {} });
+  const output = Object.assign(new PassThrough(), { isTTY: true, columns: 80 });
+  let screen = '';
+  output.on('data', (d) => { screen += d; });
+  const io = prompter({ input, output });
+  try {
+    const type = (text) => setImmediate(() => input.write(text));
+    const token = io.secret('Paste your token: ');
+    type('made-up-token-1\r');
+    assert.equal(await token, 'made-up-token-1');
+    assert.match(screen, /Paste your token: /);
+    assert.doesNotMatch(screen, /made|token-1/, JSON.stringify(screen));
+    const name = io.ask('And your school? ');
+    type('\x1b[A');
+    type('my school\r');
+    assert.equal(await name, 'my school');
+    assert.match(screen, /And your school\? .*m.*y.* .*s/s, 'other answers are shown as they are typed');
+    assert.doesNotMatch(screen, /made|token-1/, JSON.stringify(screen));
+  } finally { io.close(); }
 });

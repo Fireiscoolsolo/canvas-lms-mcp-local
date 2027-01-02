@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline/promises';
 import os from 'node:os';
+import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { APPS, NAME, PACKAGE, entryName, detect, hasCommand, serverEnv, writeEntry, putEntry, removeEntry, readEntry, readEntries, snippet, restartFor } from './lib/apps.js';
 import { normalizeBase } from './core/canvas-client.js';
@@ -81,18 +82,20 @@ export async function checkToken(base, token, fetchImpl = fetch) {
   }
 }
 
-function prompter() {
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: Boolean(process.stdin.isTTY) });
+/** Questions in the terminal. Tests pass a made-up one. */
+export function prompter({ input = process.stdin, output = process.stdout } = {}) {
   let muted = false;
-  const write = rl._writeToOutput?.bind(rl);
-  if (write) rl._writeToOutput = (s) => { if (!muted) write(s); };
+  // readline itself shows what is typed, so it writes through this. No history, or the up arrow would bring the token back.
+  const screen = new Writable({ write(chunk, _encoding, done) { if (!muted) output.write(chunk); done(); } });
+  Object.defineProperty(screen, 'columns', { get: () => output.columns });
+  const rl = readline.createInterface({ input, output: screen, terminal: Boolean(input.isTTY), historySize: 0 });
   return {
     ask: (q) => rl.question(q),
     async secret(q) {
       const p = rl.question(q);
-      muted = Boolean(process.stdin.isTTY);
+      muted = Boolean(input.isTTY);
       const answer = await p;
-      if (muted) process.stdout.write('\n');
+      if (muted) output.write('\n');
       muted = false;
       return answer.trim();
     },
