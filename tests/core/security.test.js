@@ -191,6 +191,9 @@ test('a request cannot leave the API or reach endpoints that hand out sign-ins',
     ['POST', '/../graphql'], ['GET', '/../../login/session_token'], ['GET', '/login/session_token'], ['GET', '/%2e%2e/%2e%2e/login'],
     ['POST', '/users/self/tokens'], ['GET', '/users/self/tokens'], ['DELETE', '/users/5/tokens/9'], ['GET', '/users%2fself/tokens'],
     ['POST', '/users/self/communication_channels'], ['DELETE', '/users/self/communication_channels/9'],
+    ['POST', '/users/self/tokens.json'], ['POST', '/users/self/tokens/'], ['GET', '/login/session_token.json'], ['DELETE', '/users/5/tokens/9.json'],
+    ['POST', '/users/self/communication_channels.json'], ['POST', '/users/self/communication_channels/'], ['POST', '/users/self/communication_channels.json/'], ['POST', '/users/self/communication_channels%2ejson'], ['DELETE', '/users/self/communication_channels/9.json'],
+    ['POST', '/jwts'], ['POST', '/jwts.json'], ['POST', '/jwts/refresh'], ['POST', '/inst_access_tokens'], ['POST', '/inst_access_tokens/'], ['POST', '/users/self/observer_pairing_codes'], ['POST', '/users/self/observer_pairing_codes.json'],
   ];
   for (const [method, p] of refused) {
     const calls = [];
@@ -777,7 +780,9 @@ test('the endpoints this server needs are not caught by the blocks', async () =>
     await built.canvas.put('/users/self/communication_channels/9/notification_preference_categories/grading', {});
     await built.canvas.get('/courses/1/pages/week-1..2', null, { ttl: 0 });
     await built.canvas.get('/courses/1/files?search_term=a..b', null, { ttl: 0 });
-    assert.equal(calls.length, 5);
+    await built.canvas.get('/courses/1/pages/jwts', null, { ttl: 0 });
+    await built.canvas.get('/courses/1/pages/tokens.json', null, { ttl: 0 });
+    assert.equal(calls.length, 7);
   } finally {
     await close();
   }

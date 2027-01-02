@@ -137,7 +137,7 @@ export function canvasUrl(p, api) {
   return url;
 }
 
-/** A path as Canvas would read it, however it was written: decoded until nothing changes, lower case, no doubled slashes. */
+/** A path as Canvas would read it, however it was written: decoded until nothing changes, lower case, no doubled slashes, and without the .json or slash Canvas allows at the end. */
 function plainPath(pathname) {
   let p = pathname;
   for (let i = 0; i < 4; i++) {
@@ -145,21 +145,22 @@ function plainPath(pathname) {
     if (next === p) break;
     p = next;
   }
-  return p.toLowerCase().replace(/\/{2,}/g, '/');
+  return p.toLowerCase().replace(/\/{2,}/g, '/').replace(/(\.json)?\/?$/, '');
 }
 
 const QUIZ_TAKING = /\/quiz_submissions|\/quizzes\/[^/]+\/submissions/;
-const SIGN_INS = /\/login\/session_token|\/users\/[^/]+\/tokens(\/|$)/;
+const SIGN_INS = /\/login\/session_token|\/api\/v1\/(jwts|inst_access_tokens)(\/|$)|\/users\/[^/]+\/(tokens|observer_pairing_codes)(\/|$)/;
 const CONTACT_METHODS = /\/communication_channels(\/[^/]+)?$/;
 
 /**
  * Endpoints no tool may reach, checked on the final address. Taking a quiz is left out on purpose. The others would
- * let someone act as you without this server: a sign-in link, a new token, or a new email address on the account.
+ * let someone act as you without this server, or follow your grades: a sign-in link, a new token, a pairing code for an
+ * observer, or a new email address on the account.
  */
 export function refuseBlocked(method, url) {
   const p = plainPath(new URL(url).pathname);
   if (method !== 'GET' && QUIZ_TAKING.test(p)) throw refuse('this path writes to a quiz submission. Quiz-taking endpoints are intentionally not available through this server.');
-  if (SIGN_INS.test(p)) throw refuse('this Canvas endpoint hands out sign-ins or tokens, so it is not available through this server.');
+  if (SIGN_INS.test(p)) throw refuse('this Canvas endpoint hands out sign-ins, tokens or pairing codes, so it is not available through this server.');
   if ((method === 'POST' || method === 'DELETE') && CONTACT_METHODS.test(p)) throw refuse('adding or removing a contact method on your account is not available through this server.');
 }
 
