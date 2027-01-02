@@ -195,5 +195,5 @@ export function createCanvasServer({
     safeLog(`registered ${reg.registry.length} tools (profile=${cfg.profile} [${cfg.profileNumber}], writes=${cfg.allowWrites ? 'on' : 'off'}, skipped=${reg.leftOut.length}${filters ? `, ${filters}` : ''})`);
   }
 
-  return { server, newServer, cfg, canvas, registry: reg.registry, leftOut: reg.leftOut, prompts, tokenWatch, state, log: safeLog, start };
+  return { server, newServer, cfg, canvas, registry: reg.registry, catalog: reg.catalog, prompts, tokenWatch, state, log: safeLog, start };
 }

@@ -95,5 +95,8 @@ export function resolveProfile(value) {
 /** Whether a profile turns this tool on. A profile that can't change Canvas never includes a tool that does. */
 export const profileIncludes = (profile, { name, write }) => (profile.tools === 'all' || profile.tools.includes(name)) && (profile.writes || !write);
 
+/** How many of the server's tools, given on and off (catalog() of a built server), each profile turns on, by profile name. */
+export const profileCounts = (tools) => Object.fromEntries(PROFILES.map((p) => [p.id, tools.filter((t) => profileIncludes(p, t)).length]));
+
 /** "1 essentials, 2 core, …" for messages. */
 export const profileChoices = () => PROFILES.map((p) => `${p.number} ${p.id}`).join(', ');

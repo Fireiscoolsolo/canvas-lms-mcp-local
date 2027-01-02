@@ -13,7 +13,7 @@ import { matchToken, daysLeft } from './core/token-watch.js';
 import { ipFamilyFrom, resolveToken, STORE_NAMES } from './core/config.js';
 import { createStateStore, defaultStateDir } from './core/state.js';
 import { applyNetworkSettings, reportConnections } from './core/network.js';
-import { PROFILES, resolveProfile, profileIncludes, profileChoices, isUnset } from './core/profiles.js';
+import { PROFILES, resolveProfile, profileCounts, profileChoices, isUnset } from './core/profiles.js';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const VERSION = JSON.parse(fs.readFileSync(path.join(DIR, 'package.json'), 'utf8')).version;
@@ -114,12 +114,10 @@ function pickProfile(value) {
 
 let counted = null;
 /** How many tools each profile turns on, counted from the real server. Keeps CANVAS_IP_FAMILY as it was. */
-async function profileCounts() {
+async function countTools() {
   if (counted) return counted;
   const { createCanvasServer } = await import('./core/index.js');
-  const built = createCanvasServer({ env: { CANVAS_IP_FAMILY: process.env.CANVAS_IP_FAMILY || '' }, version: VERSION });
-  const all = [...built.registry, ...built.leftOut];
-  counted = Object.fromEntries(PROFILES.map((p) => [p.id, all.filter((t) => profileIncludes(p, t)).length]));
+  counted = profileCounts(createCanvasServer({ env: { CANVAS_IP_FAMILY: process.env.CANVAS_IP_FAMILY || '' }, version: VERSION }).catalog());
   return counted;
 }
 /** Whether to use the password store: true, false, or undefined when nobody said. Any name the server reads will do. */
@@ -208,7 +206,7 @@ export async function setup(opts) {
     let profileFor = () => fixed?.id || (name === NAME ? 'full' : 'core');
     const suggested = (id) => (name === NAME ? APPS[id].suggest || 'full' : 'core');
     if (!fixed && io) {
-      const counts = await profileCounts();
+      const counts = await countTools();
       console.log('\nWhich tools should Canvas turn on? Fewer tools help some apps pick the right one. You can change this later.');
       for (const p of PROFILES) console.log(`  ${p.number}. ${p.id.padEnd(10)} ${String(counts[p.id]).padStart(3)} tools  ${p.summary}`);
       console.log(`Suggested: ${chosen.map((id) => `${APPS[id].label}: ${suggested(id)}`).join(', ')}`);
@@ -398,7 +396,7 @@ export async function doctor({ fetchImpl = fetch, quick = false, report = false,
         if (entry.command) commands.set(line, { entry, label: commands.has(line) ? `${commands.get(line).label}, ${label}` : label });
         const set = entry.env?.CANVAS_PROFILE;
         const profile = resolveProfile(set);
-        const count = (await profileCounts())[profile?.id];
+        const count = (await countTools())[profile?.id];
         if (!profile) bad(`${label}: CANVAS_PROFILE is "${set}", which this version can't read, so its Canvas tools stop`, `Use one name or number: ${profileChoices()}, or run: npx ${PACKAGE} setup --apps ${id}${flag}`);
         else note(`${label}: tools: ${profile.title} (${count} tools)`);
         if (profile && app.limit && count > app.limit) {

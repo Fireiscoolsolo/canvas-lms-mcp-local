@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createCanvasServer } from '../core/index.js';
-import { PROFILES, profileIncludes } from '../core/profiles.js';
+import { PROFILES, profileCounts } from '../core/profiles.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const START = '<!-- profiles:start -->';
@@ -16,9 +16,8 @@ export const PLACES = ['README.md', 'docs/index.html'];
 
 /** Each profile with the number of tools it turns on, counted from every tool the server has. */
 export function profileRows() {
-  const built = createCanvasServer({ env: {}, version: 'profile-table' });
-  const all = [...built.registry, ...built.leftOut];
-  return PROFILES.map((p) => ({ number: p.number, id: p.id, summary: p.summary, tools: all.filter((t) => profileIncludes(p, t)).length }));
+  const tools = profileCounts(createCanvasServer({ env: {}, version: 'profile-table' }).catalog());
+  return PROFILES.map((p) => ({ number: p.number, id: p.id, summary: p.summary, tools: tools[p.id] }));
 }
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

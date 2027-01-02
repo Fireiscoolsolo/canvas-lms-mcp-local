@@ -1,7 +1,7 @@
 // Meta. Registered by core/index.js; ctx carries the shared client, helpers and config.
 import { z } from 'zod';
 import { ok as plainOk } from '../format.js';
-import { PROFILES, profileIncludes } from '../profiles.js';
+import { PROFILES, profileCounts, profileIncludes } from '../profiles.js';
 
 // What students say, and the words the tools use for it.
 const SAME = { turn: ['submit'], hand: ['submit'], homework: ['assignment'], work: ['assignment', 'submission'], late: ['missing', 'overdue'], email: ['message'], mail: ['message'], message: ['conversation'], teacher: ['message', 'instructor'], project: ['group'], pdf: ['file'], score: ['grade'], mark: ['grade'], test: ['quiz'], exam: ['quiz'], class: ['course'], professor: ['teacher', 'instructor'], prof: ['teacher', 'instructor'], instructor: ['teacher'], essay: ['submit', 'assignment'], paper: ['submit', 'assignment'], midterm: ['exam'], failing: ['grade'], pass: ['grade'], schedule: ['calendar'], timetable: ['calendar'], slide: ['read', 'file'], textbook: ['read', 'file'], chapter: ['module', 'read'], zoom: ['conference'], classmate: ['people'], reminder: ['note'], remind: ['note'], summarize: ['read'], study: ['plan', 'read'] };
@@ -145,7 +145,7 @@ export default function register(ctx) {
       writes_enabled: ALLOW_WRITES, writes_off_because: writesOffBecause(),
       ...profileFacts,
       tools_left_out_by_profile: leftOut.filter((t) => t.why === 'profile').length,
-      profiles: PROFILES.map((p) => ({ number: p.number, id: p.id, title: p.title, tools: catalog().filter((t) => profileIncludes(p, t)).length })),
+      profiles: PROFILES.map((p) => ({ number: p.number, id: p.id, title: p.title, tools: profileCounts(catalog())[p.id] })),
       how_to_switch: `To change which tools are on, ${SWITCH}.`,
       tool_filter: cfg.tools ? [...cfg.tools] : 'all groups', tools_left_out: cfg.disabled.size ? [...cfg.disabled] : undefined,
       unknown_tool_names: unknownNames().length ? unknownNames() : undefined,
