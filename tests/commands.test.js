@@ -11,7 +11,7 @@ import { PassThrough } from 'node:stream';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parse as parseToml } from 'smol-toml';
-import { APPS, entryFor, writeEntry, readEntry, commandLine } from '../lib/apps.js';
+import { APPS, entryFor, writeEntry, removeEntry, readEntry } from '../lib/apps.js';
 import { doctor, nodeAdvice, parseArgs, prompter } from '../cli.js';
 import { readStoredToken } from '../core/token-store.js';
 
@@ -19,9 +19,9 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WIN = process.platform === 'win32';
 const GOOD = 'good-token-123';
 
-function run(args, { env = {}, input = '' } = {}) {
+function run(args, { env = {}, input = '', cwd } = {}) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [path.join(ROOT, 'index.js'), ...args], { env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, [path.join(ROOT, 'index.js'), ...args], { cwd, env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '';
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { out += d; });
@@ -30,8 +30,15 @@ function run(args, { env = {}, input = '' } = {}) {
   });
 }
 
-/** A home folder, a fake Canvas, and helpers. `claude` puts a stand-in for Claude Code's command first on PATH. */
-async function lab(t, { claude = 'works' } = {}) {
+/** A `claude` command that only notes that it was run. Nothing may run it, because the token would be on its command line. */
+function plantClaude(folder, dir) {
+  const note = path.join(dir, 'claude-ran.txt');
+  if (WIN) fs.writeFileSync(path.join(folder, 'claude.cmd'), `@echo %* >> "${note}"\r\n`);
+  else fs.writeFileSync(path.join(folder, 'claude'), `#!/bin/sh\necho "$@" >> "${note}"\n`, { mode: 0o755 });
+}
+
+/** A home folder, a fake Canvas, and helpers. A stand-in for Claude Code's command is first on PATH. */
+async function lab(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canvas-commands-'));
   const bin = path.join(dir, 'bin');
   fs.mkdirSync(bin);
@@ -41,23 +48,7 @@ async function lab(t, { claude = 'works' } = {}) {
     CANVAS_API_TOKEN: '', CANVAS_BASE_URL: '', CANVAS_TOKEN_STORE: '', CANVAS_API_TOKEN_FILE: '', CANVAS_STATE_DIR: path.join(dir, 'state'), CODEX_HOME: undefined, CLAUDE_CONFIG_DIR: undefined, COPILOT_HOME: undefined,
     [pathKey]: `${bin}${path.delimiter}${process.env[pathKey]}`,
   };
-  { // always there, so the real claude command never runs
-    fs.writeFileSync(path.join(bin, 'claude.mjs'), `import fs from 'node:fs';
-const file = ${JSON.stringify(path.join(dir, '.claude.json'))};
-const c = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
-c.mcpServers ||= {};
-const a = process.argv.slice(2);
-if (a[1] === 'remove') delete c.mcpServers[a[2]];
-if (a[1] === 'add') {
-  if (${claude === 'broken'}) { console.error('no more servers today'); process.exit(1); }
-  const env = {}; let i = 2; while (a[i] !== '--') { if (a[i] === '-e') { const [k, ...v] = a[++i].split('='); env[k] = v.join('='); } i++; }
-  c.mcpServers[a[2]] = { type: 'stdio', command: a[i + 1], args: a.slice(i + 2), env };
-}
-fs.writeFileSync(file, JSON.stringify(c));
-`);
-    if (WIN) fs.writeFileSync(path.join(bin, 'claude.cmd'), '@node "%~dp0claude.mjs" %*\r\n');
-    else fs.writeFileSync(path.join(bin, 'claude'), '#!/bin/sh\nexec node "$(dirname "$0")/claude.mjs" "$@"\n', { mode: 0o755 });
-  }
+  plantClaude(bin, dir);
   const server = http.createServer((req, res) => {
     res.setHeader('content-type', 'application/json');
     if (![`Bearer ${GOOD}`, 'Bearer newer-token-456'].includes(req.headers.authorization)) { res.statusCode = 401; return res.end('{"errors":[{"message":"Invalid access token."}]}'); }
@@ -66,7 +57,12 @@ fs.writeFileSync(file, JSON.stringify(c));
     return res.end('{}');
   });
   await new Promise((r) => { server.listen(0, '127.0.0.1', r); });
-  t.after(() => { server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  t.after(() => {
+    server.close();
+    const ran = fs.existsSync(path.join(dir, 'claude-ran.txt'));
+    fs.rmSync(dir, { recursive: true, force: true });
+    assert.ok(!ran, 'the claude command was run');
+  });
   const url = `http://127.0.0.1:${server.address().port}`;
   const cursor = path.join(dir, '.cursor', 'mcp.json');
   const put = (file, data) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof data === 'string' ? data : JSON.stringify(data)); };
@@ -105,7 +101,7 @@ test('doctor accepts a token kept in a file', async (t) => {
 });
 
 test('doctor checks the token of someone who only uses Claude Code, quietly', async (t) => {
-  const l = await lab(t, { claude: 'works' });
+  const l = await lab(t);
   const s = await l.setup('claude-code', '--profile', 'study');
   assert.equal(s.code, 0, s.out);
   assert.equal(l.read(l.home('.claude.json')).mcpServers.canvas.env.CANVAS_PROFILE, 'study');
@@ -114,16 +110,69 @@ test('doctor checks the token of someone who only uses Claude Code, quietly', as
   assert.doesNotMatch(s.out + r.out, /DEP0190|DeprecationWarning/);
 });
 
-test('when Claude Code refuses the new entry, the old one stays', async (t) => {
-  const l = await lab(t, { claude: 'broken' });
-  l.put(l.home('.claude.json'), { theme: 'dark', mcpServers: { other: { command: 'x' }, canvas: l.entry({ CANVAS_API_TOKEN: 'older' }) } });
-  const r = await l.setup('claude-code');
-  assert.equal(r.code, 1);
-  assert.match(r.out, /no more servers today/);
-  const after = l.read(l.home('.claude.json'));
-  assert.equal(after.mcpServers.canvas.env.CANVAS_API_TOKEN, 'older');
-  assert.equal(after.mcpServers.other.command, 'x');
-  assert.equal(after.theme, 'dark');
+test('Claude Code gets its entry in its own settings, and nothing else in there changes', async (t) => {
+  const l = await lab(t);
+  const file = l.home('.claude.json');
+  const state = { numStartups: 41, userID: 'made-up', projects: { '/home/sam/essay': { history: ['a', 'b'], lastCost: 0.25 } }, mcpServers: { other: { command: 'x' }, canvas: l.entry({ CANVAS_API_TOKEN: 'older' }) }, tipsHistory: { 'new-user': 1 } };
+  l.put(file, state);
+  const project = l.home('downloaded project');
+  fs.mkdirSync(project);
+  plantClaude(project, l.dir); // Windows looks in the current folder first
+  const r = await run(['setup', '--url', l.url, '--token-stdin', '--apps', 'claude-code', '--store', 'config', '--yes'], { env: l.env, input: `${GOOD}\n`, cwd: project });
+  assert.equal(r.code, 0, r.out);
+  const now = l.read(file);
+  const { canvas } = now.mcpServers;
+  assert.equal(canvas.env.CANVAS_API_TOKEN, GOOD);
+  assert.equal(canvas.type, 'stdio');
+  const without = (x) => JSON.stringify({ ...x, mcpServers: { ...x.mcpServers, canvas: 'here' } });
+  assert.equal(without(now), without(state), 'the same values, in the same order');
+  const backups = fs.readdirSync(l.dir).filter((f) => f.includes('.backup-'));
+  assert.equal(backups.length, 1);
+  assert.deepEqual(l.read(l.home(backups[0])), state);
+  const printed = await run(['print-config', 'claude-code'], { env: l.env });
+  assert.match(printed.out, /\.claude\.json/);
+  assert.equal(JSON.parse(printed.out.slice(printed.out.indexOf('{'), printed.out.lastIndexOf('}') + 1)).mcpServers.canvas.type, 'stdio');
+  assert.doesNotMatch(printed.out, /claude mcp/, 'nothing to type with a token in it');
+});
+
+test('a Claude Code that writes its settings at the same moment loses nothing, and Canvas still gets in', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canvas-busy-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, '.claude.json');
+  const read = () => JSON.parse(fs.readFileSync(file, 'utf8'));
+  const env = { CANVAS_BASE_URL: 'https://canvas.example.edu', CANVAS_API_TOKEN: GOOD };
+  const real = { writeFileSync: fs.writeFileSync, renameSync: fs.renameSync };
+  /** Claude Code counts a start: while the new settings are being written, or right after, from what it read before. */
+  const busy = (when, times, change) => {
+    const count = (state) => { times--; real.writeFileSync(file, JSON.stringify({ ...state, numStartups: state.numStartups + 1 })); };
+    if (when === 'during') fs.writeFileSync = (f, ...more) => { real.writeFileSync(f, ...more); if (times > 0 && String(f).includes('.tmp-')) count(read()); };
+    else fs.renameSync = (from, to) => { const before = read(); real.renameSync(from, to); if (times > 0) count(before); };
+    try { return change(); } finally { Object.assign(fs, real); }
+  };
+  for (const when of ['during', 'after']) {
+    fs.writeFileSync(file, '{"numStartups":1,"mcpServers":{"other":{"command":"x"}}}');
+    busy(when, 1, () => writeEntry('claude-code', env, { file }));
+    assert.equal(read().numStartups, 2, `${when}: its own change is kept`);
+    assert.deepEqual(Object.keys(read().mcpServers), ['other', 'canvas'], when);
+    busy(when, 1, () => removeEntry('claude-code', { file }));
+    assert.deepEqual(read(), { numStartups: 3, mcpServers: { other: { command: 'x' } } }, `${when}: also when Canvas goes`);
+  }
+  assert.throws(() => busy('after', 99, () => writeEntry('claude-code', env, { file })), /at the same moment.*Close Claude Code/s);
+  assert.equal(read().mcpServers.other.command, 'x');
+  assert.deepEqual(fs.readdirSync(dir).filter((f) => f.includes('.tmp-')), [], 'no copy with the token stays behind');
+});
+
+test('settings only you could read stay that way, and a link stays a link', { skip: WIN && 'Windows has other rights, and needs a permission for links' }, (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canvas-rights-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const own = path.join(dir, 'dotfiles.json');
+  const file = path.join(dir, '.claude.json');
+  fs.writeFileSync(own, '{"userID":"made-up"}', { mode: 0o600 });
+  fs.symlinkSync(own, file);
+  writeEntry('claude-code', { CANVAS_BASE_URL: 'https://canvas.example.edu', CANVAS_TOKEN_STORE: 'keychain' }, { file });
+  assert.ok(fs.lstatSync(file).isSymbolicLink());
+  assert.ok(JSON.parse(fs.readFileSync(own, 'utf8')).mcpServers.canvas);
+  assert.equal(fs.statSync(own).mode & 0o777, 0o600);
 });
 
 test('settings with comments are left alone, with the exact block to paste', async (t) => {
@@ -207,7 +256,7 @@ test('every entry runs the newest published version, from npm and not from the f
     const e = entryFor(id, env, p, node);
     const line = [e.command, ...e.args].join(' ');
     assert.match(line, / -y --fetch-retries=0 canvas-lms-mcp-local@latest$/, `${id} on ${p}`);
-    if (p === 'win32' && id !== 'claude-code') assert.match(line, /C:\\Program Files\\nodejs\\npx\.cmd/, `${id}: the full path, so a planted npx.cmd in the project folder doesn't run`);
+    if (p === 'win32') assert.match(line, /C:\\Program Files\\nodejs\\npx\.cmd/, `${id}: the full path, so a planted npx.cmd in the project folder doesn't run`);
   }
 });
 
@@ -227,13 +276,8 @@ test('Copilot, Zed and Antigravity get the block their docs show', () => {
   assert.equal(at('zed'), 'settings.json');
 });
 
-test('values are quoted for the Windows command line', () => {
-  assert.equal(commandLine(['mcp', 'add', '-e', 'URL=https://a.example/?a=1&b=2']), 'claude mcp add -e "URL=https://a.example/?a=1&b=2"');
-  assert.throws(() => commandLine(['a"b']), /quote/);
-});
-
 test('token replaces only the token, everywhere Canvas is set up', async (t) => {
-  const l = await lab(t, { claude: 'works' });
+  const l = await lab(t);
   await l.setup('cursor,chatgpt,claude-code', '--profile', 'study');
   const mine = l.read(l.cursor); mine.mcpServers.canvas.env.CANVAS_DOWNLOAD_DIR = 'D:/School'; l.put(l.cursor, mine);
   const bad = await run(['token', '--token-stdin'], { env: l.env, input: 'wrong\n' });
@@ -252,7 +296,7 @@ test('token replaces only the token, everywhere Canvas is set up', async (t) => 
 });
 
 test('remove takes Canvas out of every app and out of the backups, and leaves the rest', async (t) => {
-  const l = await lab(t, { claude: 'works' });
+  const l = await lab(t);
   l.put(l.cursor, { mcpServers: { other: { command: 'x' } } });
   l.put(l.home('.codex', 'config.toml'), 'model = "x"\n');
   await l.setup('cursor,chatgpt,claude-code');

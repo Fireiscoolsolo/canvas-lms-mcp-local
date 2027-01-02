@@ -460,7 +460,7 @@ export function printConfig(opts) {
   const name = entryName(opts.name);
   const env = serverEnv({ name, baseUrl: opts.url ? normalizeBase(opts.url) : 'https://yourschool.instructure.com', token: PLACEHOLDER, useStore, profile });
   const app = APPS[id];
-  const where = app.kind === 'cli' ? 'Run this in a terminal:' : `Add this to ${detect(id).files[0]}${app.kind === 'json' ? ' (merge it with what is already there)' : ''}:`;
+  const where = `Add this to ${detect(id).files[0]}${app.kind === 'json' ? ' (merge it with what is already there)' : ''}:`;
   console.log(`${app.label}. ${where}\n\n${snippet(id, env, undefined, name)}\n`);
   if (!useStore) console.log(`Replace the placeholder values, or run "npx ${PACKAGE} setup" to fill them in for you.`);
   return 0;
