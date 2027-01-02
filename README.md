@@ -342,7 +342,7 @@ Apps that support MCP prompts and resources, such as Claude Desktop, show them i
 - **Your token stays private:** every request is checked, so it can only go to your school's Canvas. It's never written to logs, and can live in your system's password store instead of a config file.
 - **Your AI app sees what you ask about:** your grades, assignments and messages go to the company behind your AI app, such as Anthropic or OpenAI. Your token doesn't. The [privacy page](https://fireiscoolsolo.github.io/canvas-lms-mcp-local/privacy/) lists who gets what.
 - **Safe downloads:** files only go in your download folder, never replace another file, and have their names cleaned.
-- **Private files stay private:** uploads refuse `.env` files, keys, sign-in files, and the folders where browsers and AI apps keep their data.
+- **Private files stay private:** uploads refuse files with a Canvas token in them, `.env` files, keys, sign-in files, and the folders where browsers and AI apps keep their data.
 - **No quiz-taking:** quiz attempt endpoints are deliberately not included, and writes to them are refused for every tool, however the address is written.
 
 > **Never commit** `.env`. It's already listed in `.gitignore`. See [SECURITY.md](SECURITY.md).

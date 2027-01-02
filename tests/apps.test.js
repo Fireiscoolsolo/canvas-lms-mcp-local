@@ -8,6 +8,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { entryFor, writeEntry, restartFor, APPS, NPX_ARGS } from '../lib/apps.js';
+import { createShared } from '../core/shared.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -24,6 +25,31 @@ test('Devin Desktop, which was Windsurf, is found by its own folder, and by the 
     assert.deepEqual(APPS.windsurf.files(), [own]);
     fs.mkdirSync(path.join(dir, '.codeium', 'windsurf'), { recursive: true });
     assert.deepEqual(APPS.windsurf.files(), [path.join(dir, '.codeium', 'windsurf', 'mcp_config.json')], 'it reads that one too, so Canvas is never in twice');
+  } finally {
+    names.forEach((n, i) => { if (before[i] === undefined) delete process.env[n]; else process.env[n] = before[i]; });
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('no settings file setup writes, and no backup of one, can be uploaded to Canvas', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canvas-private-'));
+  const names = ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'XDG_CONFIG_HOME', 'CODEX_HOME', 'COPILOT_HOME', 'CLAUDE_CONFIG_DIR'];
+  const before = names.map((n) => process.env[n]);
+  try {
+    for (const n of names) delete process.env[n];
+    Object.assign(process.env, { HOME: dir, USERPROFILE: dir, APPDATA: path.join(dir, 'AppData', 'Roaming'), LOCALAPPDATA: path.join(dir, 'AppData', 'Local') });
+    fs.mkdirSync(path.join(dir, 'AppData', 'Local', 'Packages', 'Claude_abc'), { recursive: true }); // the Microsoft Store copy
+    const files = Object.values(APPS).flatMap((app) => app.files());
+    assert.ok(files.length >= Object.keys(APPS).length + (process.platform === 'win32' ? 1 : 0));
+    const { filePreview } = createShared({ canvas: {}, cfg: { token: 'made-up-token', downloadDir: path.join(dir, 'Downloads') }, dates: {} });
+    for (const file of files) {
+      const { dir: folder, name, ext } = path.parse(file);
+      fs.mkdirSync(folder, { recursive: true });
+      for (const f of [file, path.join(folder, `${name}.backup-20260101-000000${ext}`)]) {
+        fs.writeFileSync(f, 'nothing that gives it away');
+        assert.throws(() => filePreview(f), /private file/, f);
+      }
+    }
   } finally {
     names.forEach((n, i) => { if (before[i] === undefined) delete process.env[n]; else process.env[n] = before[i]; });
     fs.rmSync(dir, { recursive: true, force: true });

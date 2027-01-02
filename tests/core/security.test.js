@@ -407,7 +407,7 @@ test('private files are never uploaded, whichever tool asks', async () => {
   const calls = [];
   const { client, dir, close } = await connect({ calls, override: uploadHandshake });
   try {
-    const names = ['.env', '.env.local', '.env.backup-20260101-000000', 'oauth-store.json', 'oauth-store.json.tmp', 'oauth-store.json.last-good', 'oauth-store.json.damaged-2026-12-26', 'login-history.json', 'id_rsa', 'id_ed25519', 'server.pem', 'cert.pfx', '.npmrc', '.git-credentials', 'claude_desktop_config.json', 'ngrok.yml'];
+    const names = ['.env', '.env.local', '.env.backup-20260101-000000', 'oauth-store.json', 'oauth-store.json.tmp', 'oauth-store.json.last-good', 'oauth-store.json.damaged-2026-12-26', 'login-history.json', 'id_rsa', 'id_ed25519', 'server.pem', 'cert.pfx', '.npmrc', '.git-credentials', 'claude_desktop_config.json', 'ngrok.yml', '.claude.json', '.claude.json.backup', '.claude.backup-20260101-000000.json'];
     const folders = [['.ssh', 'notes.txt'], ['.aws', 'config'], ['AppData', 'Roaming', 'Claude', 'notes.txt'], ['AppData', 'Local', 'Google', 'Chrome', 'User Data', 'notes.txt'], ['Library', 'Application Support', 'Google', 'Chrome', 'notes.txt'], ['state', 'notes.txt']];
     const files = [...names.map((n) => path.join(dir, n)), ...folders.map((f) => path.join(dir, ...f))];
     for (const f of files) {
@@ -470,6 +470,43 @@ test('a link to a private file is refused too', async () => {
     try { fs.symlinkSync(secret, innocent, 'file'); } catch { return; } // Windows needs a permission for file links
     const r = await client.callTool({ name: 'upload_to_my_files', arguments: { file_path: innocent, confirm: true } });
     assert.equal(r.isError, true);
+  } finally {
+    await close();
+  }
+});
+
+test('a private file is refused under every name Windows has for it', { skip: process.platform !== 'win32' && 'only Windows has such names' }, async () => {
+  const env = (d) => { fs.writeFileSync(path.join(d, 'mytoken.txt'), 'made-up-token-98765'); return { CANVAS_API_TOKEN: '', CANVAS_API_TOKEN_FILE: path.join(d, 'mytoken.txt') }; };
+  const { client, dir, close } = await connect({ override: uploadHandshake, env });
+  try {
+    fs.writeFileSync(path.join(dir, '.env'), 'pretend secret');
+    fs.writeFileSync(path.join(dir, 'essay.txt'), 'my essay');
+    for (const name of ['.env', '.ENV', '.env::$DATA', 'ENV~1', 'mytoken.txt', 'MyToken.TXT', 'mytoken.txt::$DATA']) {
+      if (!fs.existsSync(path.join(dir, name))) continue; // short names can be switched off
+      const r = await client.callTool({ name: 'upload_to_my_files', arguments: { file_path: path.join(dir, name) } });
+      assert.match(text(r), /private file/, name);
+    }
+    const fine = await client.callTool({ name: 'upload_to_my_files', arguments: { file_path: path.join(dir, 'ESSAY.txt') } });
+    assert.match(text(fine), /DRY RUN/);
+  } finally {
+    await close();
+  }
+});
+
+test('a file with the token in it is refused, whatever it is called', async () => {
+  const { client, dir, close } = await connect({ override: uploadHandshake });
+  try {
+    const settings = (token) => JSON.stringify({ mcpServers: { canvas: { env: { CANVAS_API_TOKEN: token } } } });
+    const other = `1234~${'AbCd1234'.repeat(8)}`; // the shape of a Canvas token, for another school or account
+    const held = { 'settings (copy).json': settings('test-token-123456'), 'other school.txt': settings(other), 'from PowerShell.txt': Buffer.from(`\ufeff${settings(other)}`, 'utf16le'), 'homework.py': `TOKEN = "${other}"` };
+    const fine = { 'homework.py': 'token = os.environ["CANVAS_API_TOKEN"]  # course 1234~5678', 'essay.txt': 'The test token was 123456.' };
+    for (const [files, want] of [[held, /has a Canvas token in it/], [fine, /DRY RUN/]]) {
+      for (const [name, body] of Object.entries(files)) {
+        const f = path.join(dir, name);
+        fs.writeFileSync(f, body);
+        for (const [tool, args] of UPLOAD_TOOLS) assert.match(text(await client.callTool({ name: tool, arguments: { ...args, file_path: f } })), want, `${tool}: ${name}`);
+      }
+    }
   } finally {
     await close();
   }

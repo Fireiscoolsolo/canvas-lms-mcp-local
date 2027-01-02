@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import { addDays } from './format.js';
 import { CanvasError, fetchWithRetry, hostOf, refuseBlocked } from './canvas-client.js';
+import { CANVAS_TOKEN } from './text.js';
 
 const TRANSFER_TIMEOUT_MS = 10 * 60000;
 // The most a single download may write to disk. Downloads stream to disk, so this only stops one that never ends.
@@ -152,10 +153,13 @@ const isInside = (folder, p) => {
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
 };
 
+/** What the system itself calls a file: Windows has several names for one. Some drives can't say, and there Node looks. */
+const realName = (p) => { try { return fs.realpathSync.native(p); } catch { return fs.realpathSync(p); } };
+
 /** Where a path really is after following links, even when its last parts don't exist yet. */
 function realPath(p) {
   for (let known = p; ;) {
-    try { return path.join(fs.realpathSync(known), path.relative(known, p)); } catch (e) {
+    try { return path.join(realName(known), path.relative(known, p)); } catch (e) {
       const up = path.dirname(known);
       if (e.code !== 'ENOENT' || up === known) return p;
       known = up;
@@ -190,7 +194,7 @@ function writeNew(folder, name, data) {
 
 // What an upload must never pick up, whoever asks: files that hold keys or sign-ins, and the folders that keep them.
 // A block list, not an allow list, because schoolwork can be anywhere: Documents, Desktop, OneDrive.
-const PRIVATE_NAMES = /^(\.env(\..*)?|\.npmrc|\.netrc|\.pgpass|\.git-credentials|oauth-store\.json(\..*)?|login-history\.json|supervisor-state\.json|alerts-state\.json|changes(\.old)?\.jsonl|claude_desktop_config\.json|\.claude\.json|\.?mcp(-config|_config)?\.json|\.pypirc|consolehost_history\.txt|login data|ngrok\.yml|id_(rsa|dsa|ecdsa|ed25519)|.+\.(pem|pfx|p12|ppk|kdbx))$/i;
+const PRIVATE_NAMES = /^(\.env(\..*)?|\.npmrc|\.netrc|\.pgpass|\.git-credentials|oauth-store\.json(\..*)?|login-history\.json|supervisor-state\.json|alerts-state\.json|changes(\.old)?\.jsonl|claude_desktop_config\.json|\.claude\.(.+\.)?json(\..*)?|\.?mcp(-config|_config)?\.json|\.pypirc|consolehost_history\.txt|login data|ngrok\.yml|id_(rsa|dsa|ecdsa|ed25519)|.+\.(pem|pfx|p12|ppk|kdbx))$/i;
 const PRIVATE_FOLDERS = [
   '/.ssh/', '/.aws/', '/.azure/', '/.gnupg/', '/.kube/', '/.docker/', '/.mozilla/', '/.config/google-chrome/', '/.config/chromium/',
   '/.claude/', '/.codex/', '/.cursor/', '/.gemini/', '/.codeium/', '/.lmstudio/', '/.config/claude/',
@@ -202,7 +206,7 @@ const PRIVATE_FOLDERS = [
   '/library/application support/bravesoftware/', '/library/application support/arc/', '/library/safari/', '/library/cookies/',
   '/.config/gh/', '/github cli/', '/gcloud/', '/.password-store/', '/share/keyrings/', '/.config/code/user/', '/.copilot/',
   '/opera software/', '/.config/opera/', '/psreadline/', '/appdata/roaming/windsurf/', '/.config/windsurf/', '/application support/windsurf/',
-  '/.config/ngrok/', '/.config/devin/',
+  '/.config/ngrok/', '/.config/devin/', '/appdata/roaming/devin/', '/.config/zed/', '/appdata/roaming/zed/', '/localcache/roaming/claude/',
 ];
 
 /**
@@ -262,12 +266,20 @@ export function createShared({ canvas, cfg, dates, fileLink = localFileLink, fet
     if (onAnotherComputer(abs, [os.homedir(), process.env.HOMESHARE, cfg.downloadDir])) {
       throw new CanvasError(`Refused: ${abs} isn't on this computer. Copy the file to this computer first, such as to your Documents folder, and use that copy. Nothing was sent.`, { code: 'BLOCKED' });
     }
+    let size;
     try {
-      fs.statSync(abs);
+      ({ size } = fs.statSync(abs));
     } catch (e) {
       throw explainFsError(e, abs) || new CanvasError(`File not found on the computer running this server (${os.hostname()}): ${abs}`);
     }
     assertNotPrivate(abs);
+    // A copy of an app's settings can have any name, so the file is searched too. Without the zeros, UTF-16 reads like the rest.
+    // shortcut: only up to 10 MB, far more than any settings file.
+    let inside = '';
+    try { if (size <= 10e6) inside = fs.readFileSync(abs, 'latin1').replaceAll('\0', ''); } catch (e) { throw explainFsError(e, abs) || e; }
+    if ((cfg.token && inside.includes(cfg.token)) || inside.match(CANVAS_TOKEN)) {
+      throw new CanvasError(`Refused: ${path.basename(abs)} has a Canvas token in it, and anyone who reads the file could use your account with it. Take the token out first. Nothing was sent.`, { code: 'BLOCKED' });
+    }
     return abs;
   }
 

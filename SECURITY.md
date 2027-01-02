@@ -40,7 +40,7 @@ It needs Node.js 22 or newer. Every change is tested on Node 22, 24 and 26, on W
 ## What this edition does *not* do
 - It doesn't listen on any network port. Your AI app starts it as a child process and talks to it through a private pipe (stdio).
 - It doesn't send your token anywhere except the Canvas address in `CANVAS_BASE_URL`. Every request is checked first, and files stored on other hosts are fetched without it.
-- It doesn't save downloads outside `CANVAS_DOWNLOAD_DIR`, or upload `.env` files, keys, and the sign-in files and app folders it knows. It can't recognise every private file, so look at the file name before you say yes.
+- It doesn't save downloads outside `CANVAS_DOWNLOAD_DIR`, or upload files with a Canvas token in them, `.env` files, keys, and the sign-in files and app folders it knows. It can't recognise every private file, so look at the file name before you say yes.
 
 ## What confirmation does and doesn't do
 Text in Canvas is written by other people and reaches your AI app, so a post or file could try to talk the AI into doing something. This server limits what the AI can do either way: the checks above always apply, and it can't reach quiz-taking endpoints.

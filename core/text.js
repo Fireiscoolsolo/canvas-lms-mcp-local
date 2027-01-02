@@ -260,6 +260,8 @@ export function hasFenceMarkers(text) {
   return Boolean(text) && MARKER.test(folded(String(text)).out);
 }
 
+export const CANVAS_TOKEN = /\b\d{1,6}~[A-Za-z0-9]{20,}\b/g;
+
 /**
  * Remove secrets from text before it is logged: Canvas tokens, bearer tokens, webhook and bot secrets, and any
  * exact values passed in `secrets` (passwords, cluster secrets). Short values are ignored so common words survive.
@@ -270,7 +272,7 @@ export function redact(text, secrets = []) {
     if (typeof v === 'string' && v.length >= 6) s = s.split(v).join('[hidden]');
   }
   return s
-    .replace(/\b\d{1,6}~[A-Za-z0-9]{20,}\b/g, '[canvas token]')
+    .replace(CANVAS_TOKEN, '[canvas token]')
     .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi, '$1[hidden]')
     .replace(/(discord(?:app)?\.com\/api\/webhooks\/\d+\/)[\w-]+/gi, '$1[hidden]')
     .replace(/(hooks\.slack\.com\/services\/)[\w/]+/gi, '$1[hidden]')
