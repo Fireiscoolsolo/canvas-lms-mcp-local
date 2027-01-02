@@ -398,7 +398,9 @@ export function createRegistry({ server, canvas, cfg, dates, elicitation = true,
 
   /**
    * Shorthand for a plain GET tool. Paginated tools show one page at a time (limit items, default 50) and say when
-   * there is more. also(args) can add a sentence above the list, and instead(args) => { rows, note } answers when Canvas refuses the list. map(row) trims or adds to a record before the fields are picked. Text other people wrote is fenced, and so are the titles named in fenceFields; timestamps get readable companions.
+   * there is more. also(args) can add a sentence above the list, and instead(args) => { rows, note } answers when
+   * Canvas refuses the list. map(row) trims or adds to a record before the fields are picked. Text other people wrote is
+   * fenced, and so are the titles named in fenceFields; timestamps get readable companions.
    */
   function get({ name, description, path: pathFn, schema = {}, params, paginate = false, max = 200, fields, map, fenceFields, ttl, group, also, instead }) {
     const shape = paginate ? { ...schema, limit: schema.limit || LIMIT, page: PAGE } : schema;

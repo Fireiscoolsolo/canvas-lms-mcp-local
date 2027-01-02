@@ -3,6 +3,7 @@
 //   CANVAS_API_TOKEN       Personal access token (Canvas > Settings > New Access Token)
 //   CANVAS_API_TOKEN_FILE  Or: path to a file that holds only the token
 //   CANVAS_TOKEN_STORE     Or: "keychain" to read it from Windows Credential Manager / macOS Keychain / secret-tool
+//   CANVAS_ACCOUNT         Name of a second school or account: its token is kept next to the first in that store
 //   CANVAS_BASE_URL        e.g. https://yourschool.instructure.com (with or without /api/v1)
 //   CANVAS_ALLOW_WRITES    false (or 0, no, off) removes every tool that changes Canvas. personal keeps only the changes
 //                          nobody else sees (planner notes, stars, marking as read). Default: true
@@ -12,6 +13,8 @@
 //   CANVAS_CACHE_TTL       Cache lifetime in seconds. Default: 60
 //   CANVAS_TIMEZONE        IANA time zone for dates. Default: this computer's
 //   CANVAS_DOWNLOAD_DIR    Where download tools save files
+//   CANVAS_STATE_DIR       Where the list of changes and the time of the last "what's new" are kept (core/state.js)
+//   CANVAS_CHANGE_LOG      off stops keeping the list of changes (core/change-log.js). Default: on
 //   CANVAS_MAX_RESPONSE_CHARS  Longest answer a tool returns before it is cut, in characters. Default: 100000
 //   CANVAS_IP_FAMILY       4 or 6 uses only that kind of address. Default: both
 import fs from 'node:fs';

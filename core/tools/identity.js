@@ -48,7 +48,7 @@ export default function register(ctx) {
       last_request_cost: canvas.lastCost,
       quota_remaining: canvas.lastRemaining,
       cache_entries: canvas.cache.size,
-      note: 'Requests are serialized by design. Canvas penalizes parallel requests with a pre-flight cost that is refunded only on completion.',
+      note: 'Changes go one at a time and reads up to three at once, because Canvas charges extra for requests that overlap until they finish.',
     }),
   });
 

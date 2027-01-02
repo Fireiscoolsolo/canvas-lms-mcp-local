@@ -1,5 +1,5 @@
 // Canvas REST client shared by the Local and Remote servers.
-//   - Requests are SERIALIZED. Canvas throttles by request cost and adds a pre-flight penalty to parallel requests.
+//   - Changes go one at a time, reads up to three at once: Canvas adds a pre-flight cost for requests that overlap.
 //   - As the rate-limit quota runs low the client waits a little before each request instead of hitting the wall.
 //   - Pagination follows the Link header (case-insensitively), never page counters.
 //   - Errors are written for people: what happened and how to fix it, not a status code and a stack trace.

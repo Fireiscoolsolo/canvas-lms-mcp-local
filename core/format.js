@@ -145,10 +145,6 @@ export function pageOf(items, { page = 1, size = DEFAULT_PAGE_SIZE }) {
 }
 
 /**
- * Last-resort cap on the text of a result. Lists are paged before this point, so it only trims very large single
- * items, such as a long page body. The cut is marked so the model knows to narrow the request.
- */
-/**
  * Structured results have a schema, so they can't be cut off mid-way like text. When one is too long, its longest list
  * keeps as many items as fit. Returns { value, cut }, where cut says what was kept, or null when nothing was.
  */
@@ -177,6 +173,10 @@ export function trimToFit(value, max) {
   return { value: copy, cut: `${lo} of ${total} items` };
 }
 
+/**
+ * Last-resort cap on the text of a result. Lists are paged before this point, so it only trims very large single
+ * items, such as a long page body. The cut is marked so the model knows to narrow the request.
+ */
 export function capText(text, max) {
   if (!max || text.length <= max) return text;
   return `${text.slice(0, max)}\n\n[Cut off here: the full answer was ${text.length.toLocaleString('en-US')} characters. Ask for fewer items, a page, or a narrower date range.]`;
