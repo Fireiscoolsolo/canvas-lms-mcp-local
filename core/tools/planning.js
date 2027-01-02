@@ -350,8 +350,8 @@ export default function register(ctx) {
   tool({
     name: 'find_exams', group: N,
     schema: {
-      course_id: COURSE.optional().describe('Only this course. Leave empty for your active courses.'),
-      days: z.number().int().positive().max(180).optional().describe('How many days ahead to look. Default 60.'),
+      course_id: COURSE.optional(),
+      days: z.number().int().positive().max(180).optional(),
     },
     handler: async (a, { progress }) => {
       const days = a.days || 60;

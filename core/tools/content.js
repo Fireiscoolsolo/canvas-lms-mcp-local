@@ -185,7 +185,7 @@ export default function register(ctx) {
   });
 
   get({ name: 'list_my_files', group: J, path: '/users/self/files', schema: { search_term: z.string().optional(), limit: LIMIT }, params: (a) => ({ search_term: a.search_term }), paginate: true, fields: FILE_FIELDS });
-  tool({ name: 'upload_to_my_files', group: J, write: true, confirm: true, preview: async (a) => ({ action: 'UPLOAD this file to your Canvas files', ...filePreview(a.file_path), parent_folder_path: a.parent_folder_path }), schema: { file_path: z.string(), parent_folder_path: z.string().optional().describe("e.g. 'my subfolder'") }, handler: async (a) => ok(pick(await uploadFile('/users/self/files', a.file_path, { parent_folder_path: a.parent_folder_path }), ['id', 'display_name', 'size', 'url'])) });
+  tool({ name: 'upload_to_my_files', group: J, write: true, confirm: true, preview: async (a) => ({ action: 'UPLOAD this file to your Canvas files', ...filePreview(a.file_path), parent_folder_path: a.parent_folder_path }), schema: { file_path: z.string(), parent_folder_path: z.string().optional() }, handler: async (a) => ok(pick(await uploadFile('/users/self/files', a.file_path, { parent_folder_path: a.parent_folder_path }), ['id', 'display_name', 'size', 'url'])) });
   get({ name: 'get_storage_quota', group: J, path: '/users/self/files/quota' });
   tool({ name: 'delete_my_file', group: J, write: true, confirm: true, preview: async (a) => { const f = await canvas.get(`/files/${a.file_id}`); return { action: 'DELETE this file from Canvas', file: f.display_name, size: f.size, updated_at: f.updated_at }; }, schema: { file_id: ID }, handler: async (a) => ok(await canvas.del(`/files/${a.file_id}`), 'Deleted.') });
   tool({ name: 'create_folder', group: J, write: true, schema: { name: z.string(), parent_folder_id: z.string().optional() }, handler: async (a) => ok(await canvas.post('/users/self/folders', { name: a.name, parent_folder_id: a.parent_folder_id })) });
@@ -233,8 +233,8 @@ export default function register(ctx) {
   tool({
     name: 'next_module_items', group: J,
     schema: {
-      course_id: COURSE.optional().describe('Only this course. Leave empty for your active courses (up to 10).'),
-      per_course: z.number().int().positive().max(10).optional().describe('How many next items to show for each course. Default 3.'),
+      course_id: COURSE.optional(),
+      per_course: z.number().int().positive().max(10).optional(),
     },
     handler: async (a, { progress }) => {
       const want = a.per_course || 3;

@@ -67,9 +67,9 @@ export default function register(ctx) {
   get({ name: 'get_my_page_views', group: A, path: '/users/self/page_views', schema: { start_time: z.string().optional().describe('ISO 8601'), end_time: z.string().optional(), limit: LIMIT }, params: (a) => ({ start_time: a.start_time, end_time: a.end_time }), paginate: true, max: 100 });
   get({ name: 'list_content_shares', group: A, path: '/users/self/content_shares/received', paginate: true });
   get({ name: 'get_custom_data', group: A, path: (a) => `/users/self/custom_data${a.scope ? '/' + a.scope : ''}`, params: (a) => ({ ns: a.namespace || 'canvas-mcp' }), schema: { namespace: z.string().optional().describe('Namespace, default canvas-mcp'), scope: z.string().optional() } });
-  tool({ name: 'set_custom_data', group: A, write: true, schema: { data: z.record(z.string(), z.any()).describe('Object to store'), namespace: z.string().optional(), scope: z.string().optional() }, handler: async (a) => ok(await canvas.put(`/users/self/custom_data${a.scope ? '/' + a.scope : ''}`, { ns: a.namespace || 'canvas-mcp', data: a.data })) });
+  tool({ name: 'set_custom_data', group: A, write: true, schema: { data: z.record(z.string(), z.any()), namespace: z.string().optional(), scope: z.string().optional() }, handler: async (a) => ok(await canvas.put(`/users/self/custom_data${a.scope ? '/' + a.scope : ''}`, { ns: a.namespace || 'canvas-mcp', data: a.data })) });
   get({ name: 'list_bookmarks', group: A, path: '/users/self/bookmarks', paginate: true });
-  tool({ name: 'create_bookmark', group: A, write: true, schema: { name: z.string(), url: z.string().describe('Canvas-relative URL, e.g. /courses/123/assignments/456'), position: z.number().int().optional() }, handler: async (a) => ok(await canvas.post('/users/self/bookmarks', { name: a.name, url: a.url, position: a.position })) });
+  tool({ name: 'create_bookmark', group: A, write: true, schema: { name: z.string(), url: z.string(), position: z.number().int().optional() }, handler: async (a) => ok(await canvas.post('/users/self/bookmarks', { name: a.name, url: a.url, position: a.position })) });
   tool({ name: 'delete_bookmark', group: A, write: true, confirm: true, preview: async (a) => { const b = await canvas.get(`/users/self/bookmarks/${a.bookmark_id}`); return { action: 'DELETE this bookmark', name: b.name, url: b.url }; }, schema: { bookmark_id: ID }, handler: async (a) => ok(await canvas.del(`/users/self/bookmarks/${a.bookmark_id}`)) });
   get({ name: 'list_my_observees', group: A, path: '/users/self/observees', paginate: true });
 
@@ -100,8 +100,8 @@ export default function register(ctx) {
   tool({
     name: 'list_recent_history', group: A,
     schema: {
-      course_id: COURSE.optional().describe('Only pages in this course.'),
-      limit: z.number().int().positive().max(100).optional().describe('How many to show. Default 25.'),
+      course_id: COURSE.optional(),
+      limit: z.number().int().positive().max(100).optional(),
     },
     handler: async (a) => {
       const limit = a.limit || 25;

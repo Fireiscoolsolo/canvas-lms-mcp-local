@@ -44,8 +44,8 @@ export default function register(ctx) {
   tool({
     name: 'recent_feedback', group: D,
     schema: {
-      days: z.number().int().positive().max(120).optional().describe('How many days back to look. Default 14.'),
-      course_id: COURSE.optional().describe('Only this course. Leave empty for every active course.'),
+      days: z.number().int().positive().max(120).optional(),
+      course_id: COURSE.optional(),
       only_unread: z.boolean().optional().describe('True for only what you haven\'t opened in Canvas yet. Looking here doesn\'t mark it as read.'),
     },
     handler: async (a, { progress }) => {
@@ -160,9 +160,9 @@ export default function register(ctx) {
     name: 'submit_assignment_file', group: D, write: true, confirm: true,
     schema: {
       course_id: COURSE, assignment_id: ID,
-      file_path: z.string().optional().describe('Absolute path to the local file'),
-      file_paths: z.array(z.string()).max(20).optional().describe('Several local files, handed in together.'),
-      file_ids: z.array(z.string()).max(20).optional().describe('Files already in Canvas, such as the file_id from upload_submission_file.'),
+      file_path: z.string().optional(),
+      file_paths: z.array(z.string()).max(20).optional(),
+      file_ids: z.array(z.string()).max(20).optional(),
       comment: NOTE,
     },
     preview: submitFilePreview,
@@ -183,7 +183,7 @@ export default function register(ctx) {
 
   tool({
     name: 'download_submission_attachment', group: D, local: true,
-    schema: { url: z.string().describe('Attachment URL from get_my_submission'), filename: z.string().optional() },
+    schema: { url: z.string(), filename: z.string().optional() },
     handler: async (a) => {
       canvas.assertCanvasUrl(a.url);
       const saved = await saveDownload({ url: a.url, dir: DOWNLOAD_DIR, name: a.filename || (new URL(a.url).pathname.split('/').pop() || 'download.bin') });

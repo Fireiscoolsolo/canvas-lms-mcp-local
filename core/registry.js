@@ -318,7 +318,7 @@ export function createRegistry({ server, canvas, cfg, dates, elicitation = true,
     }
 
     if (doc.description) description = doc.description;
-    let shape = documentParams(schema, doc.params);
+    let shape = documentParams(name, schema, doc.params);
     let desc = description;
     const gated = typeof confirm === 'function' ? confirm : () => confirm;
     if (confirm) {

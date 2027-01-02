@@ -123,7 +123,7 @@ export default function register(ctx) {
 
   tool({
     name: 'get_change_log', group: O, offline: true,
-    schema: { limit: z.number().int().positive().max(200).optional().describe('How many changes to show. Default 25.') },
+    schema: { limit: z.number().int().positive().max(200).optional() },
     handler: async (a) => {
       const changes = changeLog.read(a.limit || 25).map((e) => ({ when: localize(e.at), at: e.at, tool: e.tool, outcome: e.outcome, confirmed_by: e.confirmed_by, ids: e.ids }));
       return ok({

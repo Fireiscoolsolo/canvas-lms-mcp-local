@@ -5,15 +5,23 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { z } from 'zod';
 import { CanvasClient, explainStatus, throttleDelay, normalizeBase } from '../../core/canvas-client.js';
 import { html2text, redact, fence, fenceProse } from '../../core/text.js';
 import { relativeTime, pageOf, capText, makeDates, addLocalDates } from '../../core/format.js';
 import { buildIcs, fold, deadlineEvent } from '../../core/ics.js';
 import { planStudyBlocks, estimateHours, parseClock } from '../../core/study-plan.js';
 import { calculateScenarios, cutoffsFromStandard } from '../../core/grade-calculators.js';
+import { documentParams } from '../../core/tool-docs.js';
 import { matchToken } from '../../core/token-watch.js';
 import { resolveToken, readConfig } from '../../core/config.js';
 import { stillToDo } from '../../core/shared.js';
+
+test('a parameter with two descriptions is refused, because the AI would only see one', () => {
+  const limit = z.number().describe('How many.');
+  assert.equal(documentParams('a_tool', { limit }).limit.description, 'How many.');
+  assert.throws(() => documentParams('a_tool', { limit }, { limit: 'At most.' }), /limit of a_tool is described twice/);
+});
 
 test('errors explain what happened and how to fix it', () => {
   const url = 'https://s.example.edu/api/v1/users/self';

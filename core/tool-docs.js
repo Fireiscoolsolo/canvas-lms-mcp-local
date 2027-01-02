@@ -44,7 +44,6 @@ export const COMMON_PARAMS = {
   end_at: 'End time, ISO 8601, e.g. "2026-11-05T15:00:00-05:00".',
   description: 'Optional description text.',
   location_name: 'Optional location name, e.g. "Library room 2".',
-  course_ids: 'Courses to include: IDs from list_courses, or names or codes of active courses.',
   type: 'Optional enrollment type filter, e.g. "StudentEnrollment".',
   include_concluded: 'If true, also include courses from finished terms.',
   include_assignments: 'If true, include each group\'s assignments in the result.',
@@ -349,9 +348,11 @@ export function titleFor(name) {
 }
 
 /** Returns the schema with each parameter's description filled in from the tool's own docs or COMMON_PARAMS. */
-export function documentParams(schema, overrides = {}) {
+export function documentParams(name, schema, overrides = {}) {
   return Object.fromEntries(Object.entries(schema).map(([key, type]) => {
-    const text = overrides[key] || ((!type.description || GENERIC.has(type.description)) && COMMON_PARAMS[key]);
+    const own = type.description && !GENERIC.has(type.description);
+    if (own && overrides[key]) throw new Error(`${key} of ${name} is described twice. Keep the text in tool-docs.js.`);
+    const text = overrides[key] || (!own && COMMON_PARAMS[key]);
     return [key, text ? type.describe(text) : type];
   }));
 }
