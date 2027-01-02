@@ -186,7 +186,10 @@ export default function register(ctx) {
     schema: { url: z.string(), filename: z.string().optional() },
     handler: async (a) => {
       canvas.assertCanvasUrl(a.url);
-      const saved = await saveDownload({ url: a.url, dir: DOWNLOAD_DIR, name: a.filename || (new URL(a.url).pathname.split('/').pop() || 'download.bin') });
+      const at = new URL(a.url).pathname;
+      const id = /\/files\/([\d~]+)/.exec(at)?.[1];
+      const file = !a.filename && id ? await canvas.get(`/files/${id}`).catch(() => null) : null; // the address ends in "download", so the name comes from the file itself
+      const saved = await saveDownload({ url: a.url, dir: DOWNLOAD_DIR, name: a.filename || file?.display_name || file?.filename || at.split('/').pop() || 'download.bin', contentType: file?.['content-type'] });
       return ok({ saved_to: saved.saved_to, bytes: saved.bytes }, null, { links: [saved.link] });
     },
   });

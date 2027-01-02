@@ -70,7 +70,7 @@ test('download_submission_attachment only fetches from Canvas', async () => {
     assert.deepEqual(calls, []);
     const fine = await client.callTool({ name: 'download_submission_attachment', arguments: { url: `${BASE}/files/1/download` } });
     assert.ok(!fine.isError, text(fine));
-    assert.equal(withToken(calls).length, 1);
+    assert.deepEqual(withToken(calls).map((c) => new URL(c.url).origin), [BASE, BASE], 'its name, then the file');
     const blocked = await client.callTool({ name: 'download_submission_attachment', arguments: { url: `${BASE}/api/v1/login/session_token` } });
     assert.equal(blocked.isError, true);
   } finally {

@@ -266,6 +266,14 @@ test('when the teacher hid the Files page, files are found through modules, page
   assert.match(saved.note, /Files page/);
 });
 
+test('a file you handed in is saved under its own name', async () => {
+  const named = (m, p) => (p === '/files/7' ? { body: { ...sample('7'), display_name: 'My essay.docx' } } : null);
+  const save = (args, override) => run(override, 'download_submission_attachment', { url: `${BASE}/files/7/download?verifier=abc`, ...args }).then((r) => path.basename(json(r).saved_to));
+  assert.equal(await save({}, named), 'My essay.docx');
+  assert.equal(await save({ filename: 'final.docx' }, named), 'final.docx');
+  assert.equal(await save({}, (m, p) => (p === '/files/7' ? { status: 403, body: {} } : null)), 'download', 'saved all the same when Canvas won\'t say the name');
+});
+
 test('folders show up when the folder above them is hidden', async () => {
   const folders = [{ id: '21', name: 'Week 1', parent_folder_id: '20', files_count: 1 }, { id: '22', name: 'Extra', parent_folder_id: '21', files_count: 0 }];
   const tree = (m, p) => (/\/folders$/.test(p) ? { body: folders } : /courses\/1\/files$/.test(p) ? { body: [{ id: '5', display_name: 'notes.pdf', size: 2048, folder_id: '21' }] } : null);
