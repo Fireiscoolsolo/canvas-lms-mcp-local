@@ -3,6 +3,7 @@
 // Pure functions over the downloaded bytes, so they can be unit tested without Canvas.
 // The PDF and Office readers are large, so they load the first time a file needs them, not at server start.
 import zlib from 'node:zlib';
+import { decodeEntities, html2text } from './text.js';
 
 const loadZip = async () => (await import('jszip')).default;
 // unpdf stays on 1.8: from 2.0 it needs Node 24, and people run this on 18 and up. Raise both together.
@@ -48,13 +49,6 @@ function counter({ max }) {
 
 const TEXT_EXTENSIONS = new Set(['txt', 'md', 'csv', 'tsv', 'json', 'xml', 'tex', 'py', 'js', 'ts', 'java', 'c', 'cpp', 'h', 'cs', 'rb', 'go', 'r', 'sql', 'm']);
 
-const letter = (n) => (n <= 0x10ffff ? String.fromCodePoint(n) : '');
-const decodeXml = (s) => s
-  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
-  .replace(/&#(\d+);/g, (_, n) => letter(Number(n)))
-  .replace(/&#x([0-9a-f]+);/gi, (_, n) => letter(parseInt(n, 16)))
-  .replace(/&amp;/g, '&');
-
 /** Which reader a file needs, from its name and content type. Null when it can't be read. */
 export function kindOf(name, contentType) {
   const ext = ((String(name || '').match(/\.([a-z0-9]+)$/i) || [])[1] || '').toLowerCase();
@@ -90,7 +84,7 @@ export function officeXmlText(xml, runTag, paraTag) {
   for (const [, skipEnd, skipped, run, gap, note, close, table] of String(xml).matchAll(token)) {
     if (skipped) skip = !skipEnd;
     else if (skip) continue;
-    else if (run !== undefined) { if (run) line.push(decodeXml(run)); }
+    else if (run !== undefined) { if (run) line.push(decodeEntities(run)); }
     else if (gap) { if (gap === 'tab') line.push('\t'); else if (cells) line.push(' '); else newLine(); }
     else if (note) line.push(`[note ${note}]`);
     else if (table === 'tc') { cells += close ? -1 : 1; if (close) { trimEnd(); line.push(' | '); } }
@@ -155,7 +149,7 @@ function* elements(xml, name) {
     open.lastIndex = end;
   }
 }
-const attr = (attributes, name) => decodeXml(new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(attributes || '')?.[1] ?? '');
+const attr = (attributes, name) => decodeEntities(new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(attributes || '')?.[1] ?? '');
 // The looks behind keep a long run of one character from being searched again at each of its places.
 const row = (cells) => cells.join(' | ').replace(/(?<![ |])[ |]+$/, '');
 
@@ -169,7 +163,7 @@ async function xlsxText(buf, budget) {
   const zip = await (await loadZip()).loadAsync(buf);
   const part = async (name) => String(await readEntry(zip, name, budget) || '');
   const targets = new Map([...elements(await part('xl/_rels/workbook.xml.rels'), 'Relationship')].map(([a]) => [attr(a, 'Id'), inside('xl/workbook.xml', attr(a, 'Target'))]));
-  const words = (xml) => [...elements(xml, 't')].map(([, t]) => decodeXml(t)).join('');
+  const words = (xml) => [...elements(xml, 't')].map(([, t]) => decodeEntities(t)).join('');
   const shared = [...elements(await part('xl/sharedStrings.xml'), 'si')].map(([, si]) => words(si));
   const styles = await part('xl/styles.xml');
   const custom = new Map([...elements(styles, 'numFmt')].map(([a]) => [attr(a, 'numFmtId'), attr(a, 'formatCode').replace(/"[^"]*"|\[[^[\]]*\]/g, '')]));
@@ -182,7 +176,7 @@ async function xlsxText(buf, budget) {
       const line = [];
       for (const [a, c] of elements(cells, 'c')) {
         const column = [...attr(a, 'r').replace(/(?<!\d)\d+$/, '')].reduce((n, l) => n * 26 + l.charCodeAt(0) - 64, 0) - 1;
-        const v = decodeXml([...elements(c, 'v')][0]?.[1] || '');
+        const v = decodeEntities([...elements(c, 'v')][0]?.[1] || '');
         while (line.length < column && line.length < 200) line.push(count(''));
         const type = attr(a, 't');
         line.push(count(type === 's' ? shared[Number(v)] ?? '' : type === 'inlineStr' ? words(c) : type === 'b' ? (v === '1' ? 'TRUE' : 'FALSE') : v && !type && dated[Number(attr(a, 's'))] ? excelDate(Number(v)) : v));
@@ -199,7 +193,7 @@ async function xlsxText(buf, budget) {
 async function openDocumentText(buf, budget) {
   const xml = await readEntry(await (await loadZip()).loadAsync(buf), 'content.xml', budget);
   if (!xml) throw new Error("This OpenDocument file doesn't contain readable text.");
-  const plain = (s) => decodeXml(s.replace(/<text:tab[^<>]*>/g, '\t').replace(/<text:(s|line-break)\b[^<>]*>/g, ' ').replace(/<[^<>]*>/g, ''));
+  const plain = (s) => decodeEntities(s.replace(/<text:tab[^<>]*>/g, '\t').replace(/<text:(s|line-break)\b[^<>]*>/g, ' ').replace(/<[^<>]*>/g, ''));
   const lines = [];
   const count = counter(budget);
   // Table rows first become one paragraph each, so what's left is a flat list of paragraphs and headings.
@@ -223,7 +217,7 @@ async function openDocumentText(buf, budget) {
   return lines.join('\n');
 }
 
-async function epubText(buf, budget, html2text) {
+async function epubText(buf, budget) {
   const zip = await (await loadZip()).loadAsync(buf);
   const part = async (name) => String(await readEntry(zip, name, budget) || '');
   const book = attr([...elements(await part('META-INF/container.xml'), 'rootfile')][0]?.[0], 'full-path');
@@ -277,7 +271,7 @@ export function captionText(source) {
     if (at < 0) continue;
     const [s = 0, m = 0, h = 0] = rows[at].trim().split(/[\s.,]/)[0].split(':').map(Number).reverse();
     const seconds = h * 3600 + m * 60 + s;
-    const text = decodeXml(rows.slice(at + 1).join(' ').replace(/<[^<>]*>/g, '')).replace(/\s+/g, ' ').trim();
+    const text = decodeEntities(rows.slice(at + 1).join(' ').replace(/<[^<>]*>/g, '')).replace(/\s+/g, ' ').trim();
     if (!text || text === previous) continue; // live captions repeat a line while it scrolls
     previous = text;
     if (seconds - last >= 120) { lines.push(`[${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}] ${text}`); last = seconds; } else lines[lines.length - 1] += ` ${text}`;
@@ -368,10 +362,10 @@ function decodeText(buf) {
 }
 
 /**
- * Extract text from a file's bytes. `html2text` turns HTML files into readable text.
+ * Extract text from a file's bytes.
  * Returns { kind, text }; throws an Error with a student-friendly message for unsupported files.
  */
-export async function extractFileText(buf, { name, contentType, html2text = (s) => s, maxUnzipped = MAX_UNZIPPED_BYTES }) {
+export async function extractFileText(buf, { name, contentType, maxUnzipped = MAX_UNZIPPED_BYTES }) {
   const kind = kindOf(name, contentType);
   if (!kind) {
     throw new Error(`Can't read "${name}". Supported: PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx), OpenDocument, RTF, e-books (.epub), Jupyter notebooks, captions, web pages and plain-text files. Older .doc, .ppt and .xls files aren't supported; ask for a PDF version or open them in Office and save as .docx, .pptx or .xlsx.`);
@@ -383,7 +377,7 @@ export async function extractFileText(buf, { name, contentType, html2text = (s) 
   else if (kind === 'pptx') text = await pptxText(buf, budget);
   else if (kind === 'xlsx') text = await xlsxText(buf, budget);
   else if (kind === 'opendocument') text = await openDocumentText(buf, budget);
-  else if (kind === 'epub') text = await epubText(buf, budget, html2text);
+  else if (kind === 'epub') text = await epubText(buf, budget);
   else if (kind === 'notebook') text = notebookText(decodeText(buf));
   else if (kind === 'rtf') text = rtfText(Buffer.from(buf).toString('latin1'));
   else if (kind === 'captions') text = captionText(decodeText(buf));

@@ -142,7 +142,7 @@ export default function register(ctx) {
   const wordsIn = async (f) => {
     try {
       if (fs.statSync(f).size > MAX_FILE_BYTES) return undefined;
-      const r = await extractFileText(fs.readFileSync(f), { name: path.basename(f), html2text });
+      const r = await extractFileText(fs.readFileSync(f), { name: path.basename(f) });
       return (r.text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length || undefined;
     } catch { return undefined; }
   };

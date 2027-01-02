@@ -92,7 +92,7 @@ export default function register(ctx) {
 
   /** The text of an opened file. */
   async function fileText({ id, meta, name }) {
-    const { kind, text: raw } = await remember(`${id}|${meta.updated_at}|${meta.size}`, async () => extractFileText(await readFile(meta.url, MAX_FILE_BYTES, `"${name}"`), { name, contentType: meta['content-type'], html2text }));
+    const { kind, text: raw } = await remember(`${id}|${meta.updated_at}|${meta.size}`, async () => extractFileText(await readFile(meta.url, MAX_FILE_BYTES, `"${name}"`), { name, contentType: meta['content-type'] }));
     const text = raw.replace(/(?<![ \t])[ \t]+\n/g, '\n').trim(); // without the look behind, one long row of spaces takes minutes
     return { name, kind, text, hasWords: /[\p{L}\p{N}]{2}/u.test(text.replace(/--- (Page|Slide) \d+ ---/g, '')) };
   }

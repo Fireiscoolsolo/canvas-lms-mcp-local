@@ -69,7 +69,7 @@ test('extractFileText reads PDFs page by page', async () => {
 
 test('extractFileText handles text and HTML, and explains unsupported files', async () => {
   assert.deepEqual(await extractFileText(Buffer.from('a,b\n1,2'), { name: 'data.csv' }), { kind: 'text', text: 'a,b\n1,2' });
-  const html = await extractFileText(Buffer.from('<p>Hi</p>'), { name: 'page.html', html2text: (s) => s.replace(/<[^>]+>/g, '') });
+  const html = await extractFileText(Buffer.from('<p>Hi</p>'), { name: 'page.html' });
   assert.deepEqual(html, { kind: 'html', text: 'Hi' });
   await assert.rejects(extractFileText(Buffer.from('x'), { name: 'old.ppt' }), /Older \.doc, \.ppt and \.xls files aren't supported/);
 });
@@ -116,7 +116,7 @@ test('a crafted Office file cannot stall the reader', () => {
   const start = Date.now();
   for (const bit of ['<w:t ', '<w:tabs>', '<mc:Fallback>', '<w:footnoteReference ']) officeXmlText(bit.repeat(300000), 'w:t', 'w:p');
   assert.ok(Date.now() - start < 5000);
-  assert.equal(officeXmlText('<w:p><w:t>a&#x999999;b</w:t></w:p>', 'w:t', 'w:p'), 'ab');
+  assert.equal(officeXmlText('<w:p><w:t>a&#x999999;b</w:t></w:p>', 'w:t', 'w:p'), 'a&#x999999;b');
 });
 
 test('a small file whose text is used thousands of times stops at the same limit', async () => {
@@ -126,7 +126,7 @@ test('a small file whose text is used thousands of times stops at the same limit
   sheets.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="a" Target="worksheets/sheet1.xml"/></Relationships>');
   sheets.file('xl/sharedStrings.xml', `<sst><si><t>${'x'.repeat(10000)}</t></si></sst>`);
   const sheet = (rows) => sheets.file('xl/worksheets/sheet1.xml', `<worksheet><sheetData>${rows}</sheetData></worksheet>`).generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
-  const read = (buf, name) => extractFileText(buf, { name, maxUnzipped: max, html2text });
+  const read = (buf, name) => extractFileText(buf, { name, maxUnzipped: max });
   assert.equal((await read(await sheet('<row><c t="s"><v>0</v></c><c t="s"><v>0</v></c></row>'), 'data.xlsx')).text.length, 20023);
   await assert.rejects(read(await sheet(`<row>${'<c t="s"><v>0</v></c>'.repeat(1000)}</row>`), 'data.xlsx'), /expands to more than/, 'one text in many cells');
   await assert.rejects(read(await sheet('<row><c r="GR1"><v>7</v></c></row>'.repeat(20000)), 'data.xlsx'), /expands to more than/, 'many rows with an empty start');

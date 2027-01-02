@@ -10,7 +10,7 @@ import { confirmed, connect } from './fake-canvas.js';
 
 const textOf = (r) => r.content.map((c) => c.text || '').join('\n');
 const on = (table) => (m, p) => { const hit = table[`${m} ${p}`]; return hit === undefined ? undefined : { body: hit }; };
-const read = async (name, body) => (await extractFileText(Buffer.from(body), { name, html2text: (s) => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() })).text;
+const read = async (name, body) => (await extractFileText(Buffer.from(body), { name })).text;
 const zip = async (files) => { const z = new JSZip(); for (const [n, b] of Object.entries(files)) z.file(n, b); return z.generateAsync({ type: 'nodebuffer' }); };
 
 test('hints that only repeat the MCP defaults are left out, because every chat pays for them', async () => {
