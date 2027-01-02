@@ -1,6 +1,8 @@
 // Assignments. Registered by core/index.js; ctx carries the shared client, helpers and config.
 import { z } from 'zod';
+import { num } from '../format.js';
 import { statusText } from '../shared.js';
+import { sentences } from '../text.js';
 
 export default function register(ctx) {
   const { tool, get, canvas, ok, localize, relativeDue, ID, COURSE, LIMIT, ASSIGN_FIELDS, SUB_FIELDS, pick, omitEmpty, fence, html2text, friendly, dueWork, parts, activeCourses, checkpointDates } = ctx;
@@ -49,7 +51,6 @@ export default function register(ctx) {
     },
     handler: async (a) => {
       const days = a.days || 7;
-      const num = (v) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? undefined : Number(v));
       const bool = (v) => (typeof v === 'boolean' ? v : undefined);
       const rows = (await dueWork({ days, all: a.include_completed })).map((i) => {
         const s = i.raw.submissions || {};
@@ -105,9 +106,9 @@ export default function register(ctx) {
       const asg = await canvas.get(`/courses/${a.course_id}/assignments/${a.assignment_id}`, { include: ['submission', 'all_dates', 'can_submit', 'checkpoints'] });
       const course = await canvas.get(`/courses/${a.course_id}`, { include: ['syllabus_body'] }, { ttl: 600000 }).catch(() => null);
       const policy = await canvas.get(`/courses/${a.course_id}/late_policy`, null, { ttl: 600000 }).then((r) => r?.late_policy).catch(() => null);
-      const aboutLate = policy ? [] : html2text(course?.syllabus_body || '').split(/\n+|(?<=[.!?])\s+/).filter((l) => /\b(late|deadline)\b/i.test(l)).slice(0, 4);
+      const aboutLate = policy ? [] : sentences(html2text(course?.syllabus_body || '')).filter((l) => /\b(late|deadline)\b/i.test(l)).slice(0, 4);
       // Canvas has no setting for a teacher's AI rules, so their own sentences are shown. "AI" only in capitals, and no names people have.
-      const aboutAi = [course?.syllabus_body, asg.description].flatMap((t) => html2text(t || '').split(/\n+|(?<=[.!?])\s+/))
+      const aboutAi = [course?.syllabus_body, asg.description].flatMap((t) => sentences(html2text(t || '')))
         .filter((l) => /\bA\.?I\b|artificial intelligence|\bchat ?gpt\b|\bcopilot\b|\bgenerative\b|\bchatbots?\b/i.test(l.replace(/\bai\b/g, ''))).slice(0, 5);
       const both = checkpointDates(asg);
       const linked = [...new Set([...String(asg.description || '').matchAll(/\/files\/(\d+)/g)].map((m) => m[1]))];

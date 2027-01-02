@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { extractFileText, MAX_FILE_BYTES } from '../file-text.js';
 
 export default function register(ctx) {
-  const { tool, get, canvas, ok, fail, pick, fence, fenceProse, html2text, assertClean, localize, ID, COURSE, LIMIT, DOWNLOAD_DIR, uploadFile, filePreview, assignmentPreview, receipt, textToHtml, SUB_FIELDS, saveDownload, omitEmpty, activeCourses, me, parts, CanvasError } = ctx;
+  const { tool, get, canvas, ok, fail, pick, fence, fenceProse, html2text, assertClean, localize, ID, COURSE, LIMIT, DOWNLOAD_DIR, uploadFile, filePreview, assignmentPreview, receipt, textToHtml, SUB_FIELDS, saveDownload, omitEmpty, coursesFor, me, parts, CanvasError } = ctx;
 
   const D = 'submissions';
 
@@ -52,7 +52,7 @@ export default function register(ctx) {
       const days = a.days || 14;
       const since = new Date(Date.now() - days * 86400000);
       const recent = (t) => Boolean(t) && new Date(t) >= since;
-      const courses = a.course_id ? [await canvas.get(`/courses/${a.course_id}`, null, { ttl: 300000 })] : await activeCourses();
+      const courses = await coursesFor(a);
       // Every course is asked, because a teacher can comment without giving a grade, and Canvas's list of graded work
       // doesn't show that. graded_since would leave those comments out too.
       const part = parts();

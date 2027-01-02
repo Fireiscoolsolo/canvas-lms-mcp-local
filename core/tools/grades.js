@@ -1,9 +1,10 @@
 // Grades and analytics. Registered by core/index.js; ctx carries the shared client, helpers and config.
 import { z } from 'zod';
-import { calculateGpa, calculateGradeBreakdown, calculateNeededScore, formatWhatIfGrade, calculateScenarios, cutoffsFromStandard, gradeTrend, isWeighted, standing, withScores } from '../grade-calculators.js';
+import { calculateGpa, calculateGradeBreakdown, calculateNeededScore, formatWhatIfGrade, calculateScenarios, cutoffsFromStandard, enrollmentOf, gradeTrend, isWeighted, standing, withScores } from '../grade-calculators.js';
+import { num } from '../format.js';
 
 export default function register(ctx) {
-  const { tool, get, canvas, ok, omitEmpty, relativeDue, friendly, activeCourses, parts, lettersOnly, ID, COURSE } = ctx;
+  const { tool, get, canvas, ok, omitEmpty, relativeDue, friendly, coursesFor, parts, lettersOnly, ID, COURSE } = ctx;
 
   const E = 'grades';
   const PERIOD = z.string().optional().describe('Only this grading period, such as one quarter (ID from list_grading_periods). Default: the whole course.');
@@ -23,10 +24,9 @@ export default function register(ctx) {
     },
     handler: async () => {
       const courses = await canvas.paginate('/courses', { enrollment_state: 'active', include: ['total_scores', 'current_grading_period_scores', 'term'] }, { max: 60, ttl: 30000 });
-      const num = (v) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? undefined : Number(v));
       const str = (v) => (v === null || v === undefined || v === '' ? undefined : String(v));
       const rows = courses.map((c) => {
-        const e = (c.enrollments || []).find((x) => x.type === 'student') || (c.enrollments || [])[0] || {};
+        const e = enrollmentOf(c);
         return omitEmpty({
           course_id: String(c.id), course: String(c.name || c.course_code || c.id), code: str(c.course_code), term: str(c.term?.name),
           current_score: num(e.computed_current_score), current_grade: str(e.computed_current_grade),
@@ -56,7 +56,7 @@ export default function register(ctx) {
     handler: async (a) => {
       const courses = await canvas.paginate('/courses', { enrollment_state: 'active', include: ['total_scores', 'term'] }, { max: 60, ttl: 30000 });
       const rows = courses.map((c) => {
-        const e = (c.enrollments || []).find((x) => x.type === 'student') || (c.enrollments || [])[0] || {};
+        const e = enrollmentOf(c);
         return {
           course_id: c.id, course: c.name, code: c.course_code,
           score: a.use_final_score ? e.computed_final_score : e.computed_current_score,
@@ -113,7 +113,7 @@ export default function register(ctx) {
     name: 'get_unposted_grades', group: E,
     schema: { course_id: COURSE.optional().describe('Only this course. Leave empty for every active course.') },
     handler: async (a) => {
-      const courses = a.course_id ? [await canvas.get(`/courses/${a.course_id}`, null, { ttl: 300000 })] : await activeCourses();
+      const courses = await coursesFor(a);
       const part = parts();
       const waiting = [];
       await Promise.all(courses.map(async (c) => {

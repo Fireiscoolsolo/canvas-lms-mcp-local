@@ -9,6 +9,9 @@ export function pick(obj, fields) {
   return out;
 }
 
+/** A number from a value Canvas sent as a number or as text, or undefined when there is none. */
+export const num = (v) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? undefined : Number(v));
+
 export function omitEmpty(o) {
   if (Array.isArray(o)) return o.map(omitEmpty);
   if (!o || typeof o !== 'object') return o;

@@ -1,5 +1,6 @@
 // Discussions and announcements. Registered by core/index.js; ctx carries the shared client, helpers and config.
 import { z } from 'zod';
+import { sentences } from '../text.js';
 
 export default function register(ctx) {
   const { tool, get, canvas, ok, pick, omitEmpty, fence, html2text, assertClean, localize, dayKey, addDays, announcements, place, ID, COURSE, GROUP, LIMIT, TOPIC_FIELDS, friendly, activeCourses, me, textToHtml, checkpointDates, CanvasError } = ctx;
@@ -71,7 +72,7 @@ export default function register(ctx) {
         else entries.push(posts.has(String(e.parent_id)) ? { ...node, reply_to: `${name(posts.get(String(e.parent_id)))} (post ${e.parent_id}, not shown)` } : node);
       }
       // "Post once and reply to two classmates": the teacher's own sentence, next to what is there already.
-      const asks = html2text(topic.message || '').split(/\n+|(?<=[.!?])\s+/).filter((l) => /\b(post|repl(y|ies)|respond|responses?|comments?)\b/i.test(l) && /\b(\d+|one|once|two|twice|three|four|five|least|each|classmates?|peers?)\b/i.test(l)).slice(0, 4);
+      const asks = sentences(html2text(topic.message || '')).filter((l) => /\b(post|repl(y|ies)|respond|responses?|comments?)\b/i.test(l) && /\b(\d+|one|once|two|twice|three|four|five|least|each|classmates?|peers?)\b/i.test(l)).slice(0, 4);
       const work = topic.assignment_id ? await canvas.get(`/courses/${a.course_id}/assignments/${topic.assignment_id}`, { include: ['checkpoints'] }, { ttl: 300000 }).catch(() => null) : null;
       const own = all.filter((e) => String(e.user_id) === mine && !e.deleted);
       const hidden = all.length - kept.size;

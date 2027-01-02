@@ -5,6 +5,9 @@ const isGraded = (s) => Boolean(s) && s.score !== null && s.score !== undefined 
 const round = (n) => (n === null || n === undefined ? null : Number(n.toFixed(2)));
 const total = (items, key) => items.reduce((t, i) => t + i[key], 0);
 
+/** The student's own place in a course, which is where Canvas puts the scores. */
+export const enrollmentOf = (course) => (course?.enrollments || []).find((x) => x.type === 'student') || course?.enrollments?.[0] || {};
+
 /** Whether a course weights its groups. The course decides: Canvas keeps old weights after weighting is switched off. */
 export const isWeighted = (groups, course) => course?.apply_assignment_group_weights ?? groups.some((g) => Number(g.group_weight) > 0);
 
@@ -105,7 +108,7 @@ export function calculateGradeBreakdown(groups, subs, course, { now = Date.now()
   const current = coursePercent(rows, weighted);
   const counting = rows.filter((r) => total(r.items, 'points') > 0 && r.weight > 0);
   const w = total(counting, 'weight');
-  const e = (course.enrollments || []).find((x) => x.type === 'student') || (course.enrollments || [])[0] || {};
+  const e = enrollmentOf(course);
   const inPeriod = period && String(e.current_grading_period_id) === String(period);
   const reported = period
     ? { score: inPeriod ? e.current_period_computed_current_score : undefined, grade: inPeriod ? e.current_period_computed_current_grade : undefined, final: inPeriod ? e.current_period_computed_final_score : undefined, finalGrade: inPeriod ? e.current_period_computed_final_grade : undefined }

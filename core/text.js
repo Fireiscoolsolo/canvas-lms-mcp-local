@@ -282,6 +282,9 @@ export function applyFence(data, fields, source) {
   return Array.isArray(data) ? data.map(one) : one(data);
 }
 
+/** Text cut into its lines and sentences. */
+export const sentences = (text) => text.split(/\n+|(?<=[.!?])\s+/);
+
 /** True when text still has fence markers in it, which means quoted Canvas content was passed through unfiltered. */
 export function hasFenceMarkers(text) {
   return Boolean(text) && MARKER.test(folded(String(text)).out);

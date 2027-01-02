@@ -1,13 +1,14 @@
 // Planner: your own Canvas to-do notes, checking items off, the calendar feed, deadline export, a daily briefing
 // and study plans. Registered by core/index.js; ctx carries the shared client, helpers and config.
 import { z } from 'zod';
+import { num } from '../format.js';
 import { buildIcs, deadlineEvent } from '../ics.js';
 import { parseClock, planStudyBlocks } from '../study-plan.js';
 
 const PLANNABLE = ['assignment', 'quiz', 'discussion_topic', 'wiki_page', 'planner_note', 'calendar_event', 'announcement', 'assessment_request', 'sub_assignment'];
 
 export default function register(ctx) {
-  const { tool, get, canvas, ok, fail, omitEmpty, friendly, localize, dayKey, dayRange, addDays, activeCourses, me, parts, plannerItem, dueWork, calendarEvents, saveDownload, CanvasError, ID, LIMIT, BASE, TZ } = ctx;
+  const { tool, get, canvas, ok, fail, omitEmpty, friendly, localize, dayKey, dayRange, addDays, courseNames, missingWork, me, parts, plannerItem, dueWork, calendarEvents, saveDownload, CanvasError, ID, LIMIT, BASE, TZ } = ctx;
 
   const P = 'planner';
   const today = () => dayKey(Date.now());
@@ -47,7 +48,7 @@ export default function register(ctx) {
         filter: a.incomplete_only ? 'incomplete_items' : undefined,
         context_codes: a.course_id ? [`course_${a.course_id}`] : undefined,
       }, { max: a.limit || 200, ttl: 30000 });
-      const names = new Map((await activeCourses().catch(() => [])).map((c) => [String(c.id), c.name]));
+      const names = await courseNames();
       const when = (r) => Date.parse(r.due_at || r.starts_at || r.posted_at || 0);
       const rows = items.filter((i) => !a.incomplete_only || plannerItem(i).open).map((i) => plannerRow(i, names)).sort((x, y) => when(x) - when(y));
       return ok({ count: rows.length, timezone: TZ, items: rows });
@@ -225,11 +226,10 @@ export default function register(ctx) {
       const part = parts();
       const due = await part.read('what is due', () => dueWork({ days: 1, wholeToday: true }));
       const events = await part.read('calendar events', () => calendarEvents({ from: day, to: day }));
-      const missing = await part.read('missing work', () => canvas.paginate('/users/self/missing_submissions', { include: ['course'], filter: ['submittable'] }, { max: 100, ttl: 60000 }));
+      const missing = await part.read('missing work', () => missingWork());
       const stream = await part.read('new grades and announcements', () => canvas.paginate('/users/self/activity_stream', { only_active_courses: true }, { max: 300, ttl: 30000, quiet: true, until: (s) => new Date(s.updated_at || s.created_at).getTime() < now - 7 * 86400000 }));
       const unread = await part.read('inbox', () => canvas.get('/conversations/unread_count', null, { ttl: 30000 }));
-      const names = new Map((await activeCourses().catch(() => [])).map((c) => [String(c.id), c.name]));
-      const num = (v) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? undefined : Number(v));
+      const names = await courseNames();
       const item = (i) => omitEmpty({ title: i.redo ? `${i.title} (your teacher asked you to redo this)` : i.title, course: i.course, type: i.type, due_at: i.due_at, due_local: friendly(i.due_at), points: num(i.points), url: i.url });
       const since = (days) => (s) => new Date(s.updated_at || s.created_at).getTime() > now - days * 86400000;
       const data = {
@@ -269,7 +269,7 @@ export default function register(ctx) {
       for (const t of [a.day_start, a.day_end]) if (t && parseClock(t) === undefined) return fail(`"${t}" isn't a time I can read. Use one like "16:00" or "4pm".`);
       const part = parts();
       const due = await dueWork({ days, course_id: a.course_id });
-      const missing = await part.read('missing work', () => canvas.paginate('/users/self/missing_submissions', { include: ['course'], filter: ['submittable'] }, { max: 100, ttl: 60000 }), []);
+      const missing = await part.read('missing work', () => missingWork(), []);
       const busy = (await part.read('your calendar, so blocks may overlap a class', () => calendarEvents({ from: today(), to: addDays(today(), days) }), []))
         .filter((e) => !e.all_day).map((e) => ({ start: e.start_at, end: e.end_at }));
       const work = [

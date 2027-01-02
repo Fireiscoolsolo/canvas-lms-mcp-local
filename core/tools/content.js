@@ -4,7 +4,7 @@ import { captionText, extractFileText, pageImages, MAX_FILE_BYTES } from '../fil
 import { findByName } from '../text.js';
 
 export default function register(ctx) {
-  const { readFile, tool, get, canvas, ok, fail, pick, omitEmpty, fence, fenceProse, html2text, place, CanvasError, ID, COURSE, GROUP, LIMIT, DOWNLOAD_DIR, uploadFile, filePreview, FILE_FIELDS, saveDownload, localize, activeCourses, filesFromContent, courseFiles } = ctx;
+  const { readFile, tool, get, canvas, ok, fail, pick, omitEmpty, fence, fenceProse, html2text, place, CanvasError, ID, COURSE, GROUP, LIMIT, DOWNLOAD_DIR, uploadFile, filePreview, FILE_FIELDS, saveDownload, localize, coursesFor, filesFromContent, courseFiles } = ctx;
 
   const J = 'content';
 
@@ -198,8 +198,8 @@ export default function register(ctx) {
   get({ name: 'list_modules', group: J, path: (a) => `/courses/${a.course_id}/modules`, schema: { course_id: COURSE, limit: LIMIT }, paginate: true, fields: ['id', 'name', 'position', 'state', 'completed_at', 'unlock_at', 'prerequisite_module_ids', 'require_sequential_progress', 'requirement_type', 'items_count', 'published'] });
   get({ name: 'get_module', group: J, path: (a) => `/courses/${a.course_id}/modules/${a.module_id}`, schema: { course_id: COURSE, module_id: ID }, params: () => ({ include: ['items'] }) });
   get({ name: 'list_module_items', group: J, path: (a) => `/courses/${a.course_id}/modules/${a.module_id}/items`, schema: { course_id: COURSE, module_id: ID, limit: LIMIT }, params: () => ({ include: ['content_details'] }), paginate: true, fields: ['id', 'title', 'type', 'content_id', 'html_url', 'url', 'completion_requirement', 'content_details', 'indent', 'published'] });
-  get({ name: 'get_module_item', group: J, path: (a) => `/courses/${a.course_id}/modules/${a.module_id}/items/${a.item_id}`, schema: { course_id: COURSE, module_id: ID, item_id: ID }, params: () => ({ include: ['content_details'] }) });
   const itemPath = (a) => `/courses/${a.course_id}/modules/${a.module_id}/items/${a.item_id}`;
+  get({ name: 'get_module_item', group: J, path: itemPath, schema: { course_id: COURSE, module_id: ID, item_id: ID }, params: () => ({ include: ['content_details'] }) });
   const tickPreview = (action) => async (a) => { const item = await canvas.get(itemPath(a)); return omitEmpty({ action, module_item: item.title, type: item.type, warning: 'Your teacher sees this in your progress, and it can\'t be undone here.' }); };
   /** Canvas can answer yes without changing anything, so the item is read again and the answer says what it shows now. */
   const tick = (send) => async (a) => {
@@ -215,11 +215,11 @@ export default function register(ctx) {
   tool({ name: 'mark_module_item_read', group: J, write: true, confirm: true, preview: tickPreview('MARK this module item as viewed, without opening it'), schema: { course_id: COURSE, module_id: ID, item_id: ID }, handler: tick((a) => canvas.post(`${itemPath(a)}/mark_read`)) });
   tool({ name: 'select_mastery_path', group: J, write: true, confirm: true,
     preview: async (a) => {
-      const item = await canvas.get(`/courses/${a.course_id}/modules/${a.module_id}/items/${a.item_id}`, { include: ['mastery_paths'] });
+      const item = await canvas.get(itemPath(a), { include: ['mastery_paths'] });
       const set = (item.mastery_paths?.assignment_sets || []).find((x) => String(x.id) === String(a.assignment_set_id));
       return omitEmpty({ action: 'CHOOSE this path in the module', module_item: item.title, path_leads_to: (set?.assignments || []).map((x) => x.model?.title || x.model?.name || `assignment ${x.assignment_id}`), assignment_set_id: a.assignment_set_id, warning: 'You may not be able to change this later.' });
     },
-    schema: { course_id: COURSE, module_id: ID, item_id: ID, assignment_set_id: ID }, handler: async (a) => ok(await canvas.post(`/courses/${a.course_id}/modules/${a.module_id}/items/${a.item_id}/select_mastery_path`, { assignment_set_id: a.assignment_set_id })) });
+    schema: { course_id: COURSE, module_id: ID, item_id: ID, assignment_set_id: ID }, handler: async (a) => ok(await canvas.post(`${itemPath(a)}/select_mastery_path`, { assignment_set_id: a.assignment_set_id })) });
   // What a module item needs before Canvas counts it as done, in plain words.
   const TO_FINISH = {
     must_view: () => 'Open it',
@@ -238,7 +238,7 @@ export default function register(ctx) {
     },
     handler: async (a, { progress }) => {
       const want = a.per_course || 3;
-      const all = a.course_id ? [await canvas.get(`/courses/${a.course_id}`, null, { ttl: 300000 })] : await activeCourses();
+      const all = await coursesFor(a);
       const courses = all.slice(0, 10);
       const out = []; // by position, because the courses are read side by side
       let started = 0;

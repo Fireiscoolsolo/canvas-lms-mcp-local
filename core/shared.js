@@ -391,6 +391,12 @@ export function createShared({ canvas, cfg, dates, fileLink = localFileLink, fet
   /** The one list of active courses. Every part asks for the same one, so Canvas is asked once in five minutes. */
   const activeCourses = () => canvas.paginate('/courses', { enrollment_state: 'active', include: ['term', 'total_scores'] }, { max: 60, ttl: 300000 });
 
+  /** The course an answer is about, or every active course when none was named. */
+  const coursesFor = async (a) => (a.course_id ? [await canvas.get(`/courses/${a.course_id}`, null, { ttl: 300000 })] : activeCourses());
+  /** Course names by ID, empty when Canvas won't say: an answer without them is still an answer. */
+  const courseNames = async () => new Map((await activeCourses().catch(() => [])).map((c) => [String(c.id), c.name]));
+  const missingWork = (max = 100) => canvas.paginate('/users/self/missing_submissions', { include: ['course'], filter: ['submittable'] }, { max, ttl: 60000 });
+
   const me = () => canvas.get('/users/self', null, { ttl: 3600000 });
 
   /**
@@ -445,7 +451,7 @@ export function createShared({ canvas, cfg, dates, fileLink = localFileLink, fet
       ...dates.dayRange(today, addDays(today, days)), filter: all ? undefined : 'incomplete_items',
       context_codes: courseId ? [`course_${courseId}`] : undefined,
     }, { max, ttl });
-    const names = new Map((await activeCourses().catch(() => [])).map((c) => [String(c.id), c.name]));
+    const names = await courseNames();
     return items.map(plannerItem).map((i) => ({ ...i, course: names.get(i.course_id) || i.course }))
       .filter((i) => i.due_at && (all || i.open) && (wholeToday || Date.parse(i.due_at) >= Date.now()))
       .sort((x, y) => Date.parse(x.due_at) - Date.parse(y.due_at));
@@ -537,5 +543,5 @@ export function createShared({ canvas, cfg, dates, fileLink = localFileLink, fet
   /** A link to a folder of saved files, where the app can open folders (same computer only); otherwise null. */
   const folderLink = (dir, name) => (fileLink.folders ? { type: 'resource_link', uri: pathToFileURL(dir).href, name, description: 'Folder on this computer' } : null);
 
-  return { uploadFile, filePreview, assignmentPreview, receipt, activeCourses, me, parts, checkpointDates, lettersOnly, plannerItem, dueWork, calendarEvents, announcements, filesFromContent, courseFiles, fetchFile, readFile, saveDownload, downloadFolder, folderLink };
+  return { uploadFile, filePreview, assignmentPreview, receipt, activeCourses, coursesFor, courseNames, missingWork, me, parts, checkpointDates, lettersOnly, plannerItem, dueWork, calendarEvents, announcements, filesFromContent, courseFiles, fetchFile, readFile, saveDownload, downloadFolder, folderLink };
 }

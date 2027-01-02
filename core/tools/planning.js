@@ -3,15 +3,15 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { gradeShares, isWeighted } from '../grade-calculators.js';
+import { enrollmentOf, gradeShares, isWeighted } from '../grade-calculators.js';
 import { safeFileName } from '../shared.js';
+import { sentences } from '../text.js';
 
 export default function register(ctx) {
-  const { folderLink, tool, canvas, ok, omitEmpty, fence, fenceProse, html2text, localize, relativeDue, iso, daysFromNow, sleep, COURSE, TZ, DOWNLOAD_DIR, activeCourses, me, parts, lettersOnly, dueWork, calendarEvents, announcements, dayKey, addDays, state, BASE, saveDownload, downloadFolder, courseFiles, checkpointDates, fail, friendly } = ctx;
+  const { folderLink, tool, canvas, ok, omitEmpty, fence, fenceProse, html2text, localize, relativeDue, iso, daysFromNow, sleep, COURSE, TZ, DOWNLOAD_DIR, activeCourses, coursesFor, missingWork, me, parts, lettersOnly, dueWork, calendarEvents, announcements, dayKey, addDays, state, BASE, saveDownload, downloadFolder, courseFiles, checkpointDates, fail, friendly } = ctx;
 
   const N = 'planning';
   const today = () => dayKey(Date.now());
-  const missingWork = (max = 100) => canvas.paginate('/users/self/missing_submissions', { include: ['course'], filter: ['submittable'] }, { max, ttl: 60000 });
   const unreadCount = () => canvas.get('/conversations/unread_count', null, { ttl: 30000 });
   /** Unread announcements of the last two weeks, with the name of each course. */
   const unreadAnnouncements = async (courses) => {
@@ -70,7 +70,7 @@ export default function register(ctx) {
     handler: async (a, { progress }) => {
       const now = Date.now();
       const part = parts();
-      const courses = a.course_id ? [await canvas.get(`/courses/${a.course_id}`, null, { ttl: 300000 })] : await activeCourses();
+      const courses = await coursesFor(a);
       const marks = await part.read('what you ticked off', () => canvas.paginate('/planner/overrides', null, { max: 1000, ttl: 30000 }), []);
       const ticked = new Set(marks.filter((o) => o.marked_complete).map((o) => String(o.assignment_id || (o.plannable_type === 'assignment' ? o.plannable_id : ''))));
       const rows = [];
@@ -149,7 +149,7 @@ export default function register(ctx) {
     handler: async (a) => {
       const course = await canvas.get(`/courses/${a.course_id}`, { include: ['total_scores', 'term'] });
       const subs = await canvas.paginate(`/courses/${a.course_id}/students/submissions`, { student_ids: ['self'], include: ['assignment'], per_page: 100 }, { max: 500 });
-      const e = (course.enrollments || []).find((x) => x.type === 'student') || (course.enrollments || [])[0] || {};
+      const e = enrollmentOf(course);
       const now = Date.now();
       const part = parts();
       const missing = [], ungraded = [], upcoming = [], graded = [], excused = [], outside = [];
@@ -197,7 +197,7 @@ export default function register(ctx) {
       progress(3, 4, 'Checking your inbox');
       const inbox = await part.read('inbox', unreadCount);
       const rows = courses.map((c) => {
-        const e = (c.enrollments || []).find((x) => x.type === 'student') || (c.enrollments || [])[0] || {};
+        const e = enrollmentOf(c);
         const gone = missingIn.get(String(c.id)) || [];
         return omitEmpty({
           course_id: c.id, course: c.name, code: c.course_code, term: c.term?.name,
@@ -287,7 +287,7 @@ export default function register(ctx) {
       const DATE = new RegExp(`\\b(?:(?:${MONTH}|${MONTH.toUpperCase()})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?)\\b`, 'g');
       const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
       const dates = lines.flatMap((l) => (l.match(DATE) || []).map((date) => ({ date, line: l.slice(0, 200) }))).slice(0, 40);
-      const weights = [...new Set(lines.flatMap((l) => l.split(/(?<=[.!?])\s+/)).filter((l) => /\b\d{1,3}\s?%/.test(l)))].slice(0, 25);
+      const weights = [...new Set(sentences(text).filter((l) => /\b\d{1,3}\s?%/.test(l)))].slice(0, 25);
       const policies = text.split(/(?<=[.!?])\s+/).filter((s) => /\b(late|attendance|academic integrity|plagiaris|makeup|make-up|extension|drop|absent|grading scale|office hours)\b/i.test(s)).slice(0, 25);
       const quote = (t, what) => fence(t.trim(), `syllabus ${what}`);
       return ok({
@@ -328,7 +328,7 @@ export default function register(ctx) {
         if (c && !shares.has(i.course_id)) {
           shares.set(i.course_id, await part.read(`grade weights in ${c.name}`, async () => gradeShares(await canvas.paginate(`/courses/${c.id}/assignment_groups`, { include: ['assignments'] }, { max: 50, ttl: 300000 }), c), new Map()));
         }
-        const grade = ((c?.enrollments || []).find((x) => x.type === 'student') || c?.enrollments?.[0])?.computed_current_score ?? null;
+        const grade = enrollmentOf(c).computed_current_score ?? null;
         const share = shares.get(i.course_id)?.get(String(i.raw.plannable?.assignment_id || i.id));
         const hoursLeft = Math.max(1, (new Date(i.due_at) - Date.now()) / 3600000);
         const weakness = Math.max(0.1, (85 - Number(grade ?? 75)) / 85 + 0.2);
@@ -358,7 +358,7 @@ export default function register(ctx) {
       const now = Date.now();
       const end = now + days * 86400000;
       const ahead = (t) => Boolean(t) && Date.parse(t) >= now && Date.parse(t) <= end;
-      const wanted = a.course_id ? [await canvas.get(`/courses/${a.course_id}`, null, { ttl: 300000 })] : await activeCourses();
+      const wanted = await coursesFor(a);
       const courses = wanted.slice(0, 20);
       const skipped = wanted.slice(20).map((c) => c.name);
       const part = parts();
@@ -533,7 +533,7 @@ export default function register(ctx) {
       const due = await part.read('what is due', () => dueWork({ days: 60 }));
       const now = Date.now();
       const rows = courses.map((c) => {
-        const e = (c.enrollments || []).find((x) => x.type === 'student') || (c.enrollments || [])[0] || {};
+        const e = enrollmentOf(c);
         const end = c.end_at || c.term?.end_at || null;
         const daysLeft = end ? Math.ceil((new Date(end) - now) / 86400000) : null;
         const stillDue = due?.filter((i) => i.course_id === String(c.id) && (!end || new Date(i.due_at) <= new Date(end)));
