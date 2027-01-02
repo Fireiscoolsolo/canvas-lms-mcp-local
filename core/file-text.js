@@ -40,6 +40,12 @@ function readEntry(zip, name, budget) {
   });
 }
 
+/** Counts the text a reader puts together, against the same limit: any number of cells can use one long text. */
+function counter({ max }) {
+  let left = max;
+  return (text, times = 1) => { left -= (text.length + 3) * times; if (left < 0) throw tooBig(max); return text; };
+}
+
 const TEXT_EXTENSIONS = new Set(['txt', 'md', 'csv', 'tsv', 'json', 'xml', 'tex', 'py', 'js', 'ts', 'java', 'c', 'cpp', 'h', 'cs', 'rb', 'go', 'r', 'sql', 'm']);
 
 const letter = (n) => (n <= 0x10ffff ? String.fromCodePoint(n) : '');
@@ -169,6 +175,7 @@ async function xlsxText(buf, budget) {
   const custom = new Map([...elements(styles, 'numFmt')].map(([a]) => [attr(a, 'numFmtId'), attr(a, 'formatCode').replace(/"[^"]*"|\[[^[\]]*\]/g, '')]));
   const dated = [...elements([...elements(styles, 'cellXfs')][0]?.[1] || '', 'xf')].map(([a]) => { const id = attr(a, 'numFmtId'); return /^(1[4-7]|22)$/.test(id) || /[dy]/i.test(custom.get(id) || ''); });
   const out = [];
+  const count = counter(budget);
   for (const [sheet] of elements(await part('xl/workbook.xml'), 'sheet')) {
     const rows = [];
     for (const [, cells] of elements(await part(targets.get(attr(sheet, 'r:id')) || ''), 'row')) {
@@ -176,9 +183,9 @@ async function xlsxText(buf, budget) {
       for (const [a, c] of elements(cells, 'c')) {
         const column = [...attr(a, 'r').replace(/(?<!\d)\d+$/, '')].reduce((n, l) => n * 26 + l.charCodeAt(0) - 64, 0) - 1;
         const v = decodeXml([...elements(c, 'v')][0]?.[1] || '');
-        while (line.length < column && line.length < 200) line.push('');
+        while (line.length < column && line.length < 200) line.push(count(''));
         const type = attr(a, 't');
-        line.push(type === 's' ? shared[Number(v)] ?? '' : type === 'inlineStr' ? words(c) : type === 'b' ? (v === '1' ? 'TRUE' : 'FALSE') : v && !type && dated[Number(attr(a, 's'))] ? excelDate(Number(v)) : v);
+        line.push(count(type === 's' ? shared[Number(v)] ?? '' : type === 'inlineStr' ? words(c) : type === 'b' ? (v === '1' ? 'TRUE' : 'FALSE') : v && !type && dated[Number(attr(a, 's'))] ? excelDate(Number(v)) : v));
       }
       if (line.some(Boolean)) rows.push(row(line));
     }
@@ -194,6 +201,7 @@ async function openDocumentText(buf, budget) {
   if (!xml) throw new Error("This OpenDocument file doesn't contain readable text.");
   const plain = (s) => decodeXml(s.replace(/<text:tab[^<>]*>/g, '\t').replace(/<text:(s|line-break)\b[^<>]*>/g, ' ').replace(/<[^<>]*>/g, ''));
   const lines = [];
+  const count = counter(budget);
   // Table rows first become one paragraph each, so what's left is a flat list of paragraphs and headings.
   let rest = '';
   let from = 0;
@@ -202,7 +210,8 @@ async function openDocumentText(buf, budget) {
     const line = [];
     for (const [a, c] of elements(cells, 'table:table-cell')) {
       const text = plain(c.replaceAll('</text:p>', ' ')).trim();
-      line.push(...Array(text ? Math.min(Number(attr(a, 'table:number-columns-repeated')) || 1, 50) : 1).fill(text));
+      const times = text ? Math.min(Number(attr(a, 'table:number-columns-repeated')) || 1, 50) : 1;
+      line.push(...Array(times).fill(count(text, times)));
     }
     rest += `${xml.slice(from, at)}<text:p>${row(line).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text:p>`;
     from = at + cells.length;

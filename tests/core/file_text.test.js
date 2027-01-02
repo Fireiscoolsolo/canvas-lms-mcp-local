@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 import { extractFileText, kindOf, officeXmlText } from '../../core/file-text.js';
+import { html2text } from '../../core/text.js';
 import { connect, BASE } from './fake-canvas.js';
 
 /** The smallest valid PDF with one line of text, with correct cross-reference offsets. */
@@ -116,6 +117,32 @@ test('a crafted Office file cannot stall the reader', () => {
   for (const bit of ['<w:t ', '<w:tabs>', '<mc:Fallback>', '<w:footnoteReference ']) officeXmlText(bit.repeat(300000), 'w:t', 'w:p');
   assert.ok(Date.now() - start < 5000);
   assert.equal(officeXmlText('<w:p><w:t>a&#x999999;b</w:t></w:p>', 'w:t', 'w:p'), 'ab');
+});
+
+test('a small file whose text is used thousands of times stops at the same limit', async () => {
+  const max = 1e6;
+  const sheets = new JSZip();
+  sheets.file('xl/workbook.xml', '<workbook><sheets><sheet name="Data" r:id="a"/></sheets></workbook>');
+  sheets.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="a" Target="worksheets/sheet1.xml"/></Relationships>');
+  sheets.file('xl/sharedStrings.xml', `<sst><si><t>${'x'.repeat(10000)}</t></si></sst>`);
+  const sheet = (rows) => sheets.file('xl/worksheets/sheet1.xml', `<worksheet><sheetData>${rows}</sheetData></worksheet>`).generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+  const read = (buf, name) => extractFileText(buf, { name, maxUnzipped: max, html2text });
+  assert.equal((await read(await sheet('<row><c t="s"><v>0</v></c><c t="s"><v>0</v></c></row>'), 'data.xlsx')).text.length, 20023);
+  await assert.rejects(read(await sheet(`<row>${'<c t="s"><v>0</v></c>'.repeat(1000)}</row>`), 'data.xlsx'), /expands to more than/, 'one text in many cells');
+  await assert.rejects(read(await sheet('<row><c r="GR1"><v>7</v></c></row>'.repeat(20000)), 'data.xlsx'), /expands to more than/, 'many rows with an empty start');
+  const ods = new JSZip();
+  const cell = `<table:table-row><table:table-cell table:number-columns-repeated="50"><text:p>${'y'.repeat(200)}</text:p></table:table-cell></table:table-row>`;
+  ods.file('content.xml', cell.repeat(3));
+  assert.equal((await read(await ods.generateAsync({ type: 'nodebuffer' }), 'data.ods')).text.split(' | ').length, 148);
+  ods.file('content.xml', cell.repeat(2000));
+  await assert.rejects(read(await ods.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }), 'data.ods'), /expands to more than/);
+});
+
+test('a page does not grow without end from filled-up tables and indented lists', () => {
+  const size = (html) => html2text(html).length;
+  assert.ok(size(`<table><tr>${'<td>x</td>'.repeat(20000)}</tr>${'<tr><td>x</td></tr>'.repeat(20000)}</table>`) < 5e6);
+  assert.ok(size('<ol>'.repeat(20) + '<li>'.repeat(200000)) < 5e6);
+  assert.equal(html2text('<table><tr><td>a</td><td>b</td><td>c</td></tr><tr><td>d</td></tr></table>'), '| a | b | c |\n| --- | --- | --- |\n| d | | |');
 });
 
 test('a Word table with a very wide row is read in a moment', () => {

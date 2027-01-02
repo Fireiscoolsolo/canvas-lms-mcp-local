@@ -78,13 +78,13 @@ const written = (s) => decodeEntities(inline(s)).trim() !== '';
 const safeAttr = (tag, name) => attr(tag, name).replace(/</g, '&lt;');
 
 /** One HTML table as a Markdown table. The first row is treated as the header. */
-function tableToMarkdown(html) {
+function tableToMarkdown(html, room) {
   const rows = [...pairs(html, '<tr', '</tr>')]
     .map((r) => [...pairs(r.inside, '<t[hd]', '</t[hd]>')].map((c) => inline(c.inside).replace(/\|/g, '\\|')))
     .filter((r) => r.length);
   if (!rows.length) return '';
-  const width = Math.min(200, rows.reduce((most, r) => Math.max(most, r.length), 0)); // one very wide row mustn't widen thousands of others
-  const line = (r) => `| ${[...r, ...Array(Math.max(0, width - r.length)).fill('')].join(' | ')} |`;
+  const width = rows.reduce((most, r) => Math.max(most, r.length), 0);
+  const line = (r) => { const fill = Math.min(width - r.length, room.left); room.left -= fill; return `| ${[...r, ...Array(fill).fill('')].join(' | ')} |`; };
   return `\n\n${[line(rows[0]), line(Array(width).fill('---')), ...rows.slice(1).map(line)].join('\n')}\n\n`;
 }
 
@@ -100,13 +100,15 @@ function itemLabel(n, style) {
 }
 
 /** Lists with the numbers the page shows, and lists inside lists indented. */
-function listsToText(html) {
+function listsToText(html, room) {
   const open = [];
   return tags(html, /<(\/?)(ol|ul|li)\b[^>]*>/gi, (tag, close, name) => {
     const list = open[open.length - 1];
     if (/^li$/i.test(name)) {
       if (close) return '';
-      const pad = INDENT.repeat(3 * Math.min(20, Math.max(0, open.length - 1)));
+      const deep = Math.min(Math.max(0, open.length - 1), 20, room.left);
+      room.left -= deep;
+      const pad = INDENT.repeat(3 * deep);
       if (!list?.ordered) return `\n${pad}- `;
       const n = Number.parseInt(attr(tag, 'value'), 10) || list.next;
       list.next = n + 1;
@@ -134,6 +136,7 @@ const struck = ({ inside: t }) => (written(t) ? `~~${t.trim()}~~` : '');
 export function html2text(input) {
   if (input === null || input === undefined || typeof input !== 'string') return input;
   let s = input.replace(/[\u0000\u0001]/g, '');
+  const room = { left: 1e6 }; // for filling up table rows and indenting lists: far more than a real page needs, and a page can't grow without end
   const comments = s.lastIndexOf('-->') + 3;
   s = s.slice(0, comments).replace(/<!--[\s\S]*?-->/g, '') + s.slice(comments);
   s = replacePairs(s, '<\\s*(script|style|head|noscript)', '<\\s*/\\s*NAME\\s*>', () => '');
@@ -141,7 +144,7 @@ export function html2text(input) {
   s = replacePairs(s, '<sub(?=[\\s>])', '</sub>', raised('_'));
   s = replacePairs(s, '<(?:s|strike|del)(?=[\\s>])', '</(?:s|strike|del)>', struck);
   s = replacePairs(s, '<span(?=\\s)', '</span>', struck, (tag) => /line-through/i.test(tag));
-  s = replacePairs(s, '<table', '</table>', ({ whole }) => tableToMarkdown(whole));
+  s = replacePairs(s, '<table', '</table>', ({ whole }) => tableToMarkdown(whole, room));
   // Finished code blocks wait outside the text, so nothing below touches their spaces.
   const blocks = [];
   s = replacePairs(s, '<pre', '</pre>', ({ inside: code }) => {
@@ -163,7 +166,7 @@ export function html2text(input) {
   s = replacePairs(s, '<iframe(?=\\s)', '</iframe>', ({ whole }) => media('embedded content', whole));
   s = tags(s, /<iframe\s[^>]*>/gi, (m) => media('embedded content', m));
   s = replacePairs(s, '<(video|audio)\\b', '</NAME>', ({ whole, name }) => media(name, whole));
-  s = listsToText(s);
+  s = listsToText(s, room);
   s = tags(tags(s, /<dt[^>]*>/gi, '\n'), /<dd[^>]*>/gi, `\n${INDENT.repeat(3)}`);
   s = tags(s, /<hr[^>]*>/gi, '\n\n---\n\n');
   s = s.replace(/<br\s*\/?>/gi, '\n');
