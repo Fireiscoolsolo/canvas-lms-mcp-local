@@ -247,7 +247,6 @@ export async function setup(opts) {
         done.push({ id, label });
       } catch (e) {
         console.log(`✖ ${label}: ${e.message}`);
-        if (e.comments) console.log(`  Add this to it yourself${useStore ? '' : ', with your token in place of paste-your-canvas-token-here'}:\n\n${snippet(id, { ...envFor(id), ...(useStore ? {} : { CANVAS_API_TOKEN: PLACEHOLDER }) }, undefined, name)}\n`);
       }
     }
     if (!done.length) return 1;
@@ -458,7 +457,7 @@ export function printConfig(opts) {
   const name = entryName(opts.name);
   const env = serverEnv({ name, baseUrl: opts.url ? normalizeBase(opts.url) : 'https://yourschool.instructure.com', token: PLACEHOLDER, useStore, profile });
   const app = APPS[id];
-  const where = `Add this to ${detect(id).files[0]}${app.kind === 'json' ? ' (merge it with what is already there)' : ''}:`;
+  const where = `Add this to ${detect(id).files[0]}${app.toml ? '' : ' (merge it with what is already there)'}:`;
   console.log(`${app.label}. ${where}\n\n${snippet(id, env, undefined, name)}\n`);
   if (!useStore) console.log(`Replace the placeholder values, or run "npx ${PACKAGE} setup" to fill them in for you.`);
   return 0;

@@ -95,7 +95,7 @@ test('a Claude Code that writes its settings at the same moment loses nothing, a
     fs.writeFileSync(file, '{"numStartups":1,"mcpServers":{"other":{"command":"x"}}}');
     busy(when, 1, () => writeEntry('claude-code', env, { file }));
     assert.equal(read().numStartups, 2, `${when}: its own change is kept`);
-    assert.deepEqual(Object.keys(read().mcpServers), ['other', 'canvas'], when);
+    assert.deepEqual(Object.keys(read().mcpServers).sort(), ['canvas', 'other'], when);
     busy(when, 1, () => removeEntry('claude-code', { file }));
     assert.deepEqual(read(), { numStartups: 3, mcpServers: { other: { command: 'x' } } }, `${when}: also when Canvas goes`);
   }
@@ -117,34 +117,38 @@ test('settings only you could read stay that way, and a link stays a link', { sk
   assert.equal(fs.statSync(own).mode & 0o777, 0o600);
 });
 
-test('settings with comments are left alone, with the exact block to paste', async (t) => {
+test('settings with comments keep them, and everything else stays as it was written', async (t) => {
   const l = await lab(t);
-  const text = `{\n  // my servers\n  "mcpServers": { "canvas": ${JSON.stringify(l.entry())}, "web": { "url": "https://a.example//b" }, },\n}\n`;
-  l.put(l.cursor, text);
+  const around = (canvas) => `{\n  // my servers\n  "mcpServers": {${canvas} "web": { "url": "https://a.example//b" }, },\n}\n`;
+  l.put(l.cursor, around(' "canvas": { "command": "old" },'));
   const r = await l.setup('cursor');
-  assert.equal(r.code, 1);
-  assert.equal(fs.readFileSync(l.cursor, 'utf8'), text);
-  assert.match(r.out, /comments/);
-  assert.match(r.out, /"mcpServers": \{\s+"canvas"/);
-  assert.doesNotMatch(r.out, /remove it/);
-  assert.doesNotMatch(r.out, new RegExp(GOOD), 'the token isn\'t printed on the screen');
+  assert.equal(r.code, 0, r.out);
+  const now = fs.readFileSync(l.cursor, 'utf8');
+  assert.ok(now.startsWith('{\n  // my servers\n  "mcpServers": { "canvas": {\n'), now);
+  assert.ok(now.endsWith('}, "web": { "url": "https://a.example//b" }, },\n}\n'), now);
   assert.match((await run(['doctor', '--quick'], { env: l.env })).out, /Cursor: signed in as Alex Example/);
+  assert.equal((await run(['remove', '--yes'], { env: l.env })).code, 0);
+  assert.equal(fs.readFileSync(l.cursor, 'utf8').replace('{  "web"', '{ "web"'), around(''));
 });
 
-test('only the newest backup stays, and moving the token to the password store takes it out of there', (t) => {
+test('only the newest backup holds the token, and moving that to the password store takes it out of there', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canvas-backups-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, 'mcp.json');
   const backups = () => fs.readdirSync(dir).filter((f) => f.includes('.backup-'));
-  const at = (s) => ({ file, now: new Date(Date.UTC(2026, 0, 1, 0, 0, s)) });
+  const at = (s) => ({ file, now: new Date(2026, 0, 1, 0, 0, s) });
+  const withToken = () => backups().filter((f) => fs.readFileSync(path.join(dir, f), 'utf8').includes(GOOD));
   fs.writeFileSync(file, '{"mcpServers":{"other":{"command":"x"}}}');
   fs.writeFileSync(path.join(dir, 'mcp.backup-mine.json'), 'my own copy');
+  // One from version 1.4, which named them by the time in UTC.
+  fs.writeFileSync(path.join(dir, 'mcp.backup-20250101-000000.json'), `{"mcpServers":{"canvas":{"env":{"CANVAS_API_TOKEN":"${GOOD}"}},"older":{}}}`);
   const env = { CANVAS_BASE_URL: 'https://canvas.example.edu', CANVAS_API_TOKEN: GOOD };
   for (const s of [1, 2, 3]) writeEntry('cursor', env, at(s));
-  assert.deepEqual(backups().sort(), ['mcp.backup-20260101-000001.json', 'mcp.backup-20260101-000003.json', 'mcp.backup-mine.json'], 'the first has no token in it, so it can stay');
+  assert.deepEqual(withToken(), ['mcp.backup-2026-01-01-000003.json']);
+  assert.equal(backups().length, 5, 'the others stay, for the other settings in them');
   writeEntry('cursor', { CANVAS_BASE_URL: 'https://canvas.example.edu', CANVAS_TOKEN_STORE: 'keychain' }, at(4));
   const kept = backups().find((f) => /000004/.test(f));
-  assert.doesNotMatch(fs.readFileSync(path.join(dir, kept), 'utf8'), new RegExp(GOOD));
+  assert.deepEqual(withToken(), []);
   assert.match(fs.readFileSync(path.join(dir, kept), 'utf8'), /"other"/);
 });
 
@@ -255,6 +259,18 @@ test('remove takes Canvas out of every app and out of the backups, and leaves th
   assert.doesNotMatch(left, new RegExp(GOOD));
   assert.match(r.out, /delete the token in Canvas/i);
   assert.match((await run(['remove', '--yes'], { env: l.env })).out, /isn't set up in any app/);
+});
+
+test('remove leaves servers of somebody else, also when their name starts with canvas', async (t) => {
+  const l = await lab(t);
+  const others = { 'canvas-remote': { url: 'https://a.example/mcp' }, 'canvas-drawing': { command: 'draw' } };
+  l.put(l.cursor, { mcpServers: { ...others } });
+  await l.setup('cursor');
+  await l.setup('cursor', '--name', 'college');
+  assert.deepEqual(Object.keys(l.read(l.cursor).mcpServers).sort(), ['canvas', 'canvas-college', 'canvas-drawing', 'canvas-remote']);
+  const r = await run(['remove', '--yes'], { env: l.env });
+  assert.equal(r.code, 0, r.out);
+  assert.deepEqual(l.read(l.cursor).mcpServers, others);
 });
 
 test('doctor --report can be pasted in public', async (t) => {

@@ -17,7 +17,7 @@ All notable changes to `canvas-lms-mcp-local`. The tools are shared with the Rem
 - `CANVAS_ALLOW_WRITES=personal` allows only the changes nobody else sees.
 - **Two schools side by side.** `setup --name college` adds a second Canvas next to the first. `token`, `remove` and `print-config` take `--name` too.
 - **New commands.** `token` replaces only the token, everywhere Canvas is set up. `remove` takes Canvas out of every app and out of the backups. `doctor --report` makes a report you can paste in public.
-- **`setup` knows more apps and cases:** GitHub Copilot, Zed and Antigravity, a second copy of Claude Desktop, tokens in files, and settings with comments, which it leaves alone.
+- **`setup` knows more apps and cases:** GitHub Copilot, Zed and Antigravity, a second copy of Claude Desktop, tokens in files, and settings with comments, which keep them and their layout.
 - Devin Desktop, which used to be Windsurf, is found in its new folder.
 - A `Dockerfile`, for people who prefer that.
 - **Node.js 22 is now the oldest version this is made for,** because older ones get no security fixes any more. The server still starts on those and says so once.
@@ -36,6 +36,7 @@ All notable changes to `canvas-lms-mcp-local`. The tools are shared with the Rem
 - Several courses are read side by side, a file is downloaded once, and the tool list is about a tenth shorter.
 - Every app starts the newest version from npm, never a copy a project folder brought along, and starts offline too.
 - The server ends when the app closes. A read Canvas never answers doesn't hold up the others, and neither does a broken or very long web page, table or text file. A small spreadsheet that would fill the memory is refused with a clear note.
+- `setup`, `token` and `remove` change only the Canvas part of an app's settings. Everything else keeps its layout.
 
 ### Security
 - **Text other people wrote is marked for the AI in every answer,** also in previews, after a change and in `raw_canvas_request`. The markers carry a code that is new at every start.
@@ -48,7 +49,7 @@ All notable changes to `canvas-lms-mcp-local`. The tools are shared with the Rem
 - Ticking off a module item asks first, because the teacher can see it.
 - `cross-spawn` and `hono` are updated.
 - ChatGPT asks before every tool that isn't read-only.
-- Only the newest backup of a settings file is kept, and moving the token to the password store takes it out of there.
+- Only the newest backup of a settings file can hold your token, and none does once it is in the password store or you used `remove`. The same goes for backups the setup app made.
 - The Claude extension comes with GitHub's signed proof of where it was built.
 
 ## 1.4.0

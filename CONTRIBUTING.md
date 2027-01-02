@@ -7,7 +7,7 @@ Bug reports and pull requests are welcome. Never paste a Canvas token, your scho
 The tools are in `core/`. They're written in [canvas-lms-mcp-local](https://github.com/Fireiscoolsolo/canvas-lms-mcp-local) and copied to [canvas-lms-mcp-server](https://github.com/Fireiscoolsolo/canvas-lms-mcp-server), and the tests check that both copies are the same.
 
 - **Changing a tool:** change it in Local with both projects next to each other in one folder, run `npm run sync-core`, then open a pull request in each project **with the same branch name**.
-- **Changing setup or the apps it writes to** (`lib/`, `cli.js` in Local), or **the server, sign-in, tunnel and alerts** (the files next to `core/` in Remote): one pull request there is enough.
+- **Changing setup or the apps it writes to** (`lib/`, `cli.js` in Local; the setup app uses the same `lib/settings/`), or **the server, sign-in, tunnel and alerts** (the files next to `core/` in Remote): one pull request there is enough.
 
 ## Running the tests
 

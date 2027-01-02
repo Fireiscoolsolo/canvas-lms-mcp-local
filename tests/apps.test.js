@@ -43,7 +43,7 @@ test('no settings file setup writes, and no backup of one, can be uploaded to Ca
     for (const file of files) {
       const { dir: folder, name, ext } = path.parse(file);
       fs.mkdirSync(folder, { recursive: true });
-      for (const f of [file, path.join(folder, `${name}.backup-20260101-000000${ext}`)]) {
+      for (const f of [file, ...['20260101-000000', '2026-01-01-000000', '2026-01-01-000000-2'].map((at) => path.join(folder, `${name}.backup-${at}${ext}`))]) {
         fs.writeFileSync(f, 'nothing that gives it away');
         assert.throws(() => filePreview(f), /private file/, f);
       }

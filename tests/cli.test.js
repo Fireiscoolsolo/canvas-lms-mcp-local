@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parse as parseToml } from 'smol-toml';
-import { spliceTomlTable, tomlBlock } from '../lib/apps.js';
+import { entryToToml, replaceEntryText } from '../lib/settings/toml.js';
 import { ROOT, lab, run } from './lab.js';
 
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
@@ -131,7 +131,7 @@ test('broken app settings are reported, not overwritten', async (t) => {
 
 test('the TOML splice only touches the canvas tables', () => {
   const before = '# my settings\nmodel = "x"\n[mcp_servers."canvas"]\ncommand = "a"\n[mcp_servers.canvas.env]\nA = "1"\n[profiles.work]\nmodel = "y"\n';
-  const after = spliceTomlTable(before, tomlBlock({ command: 'npx', args: ['-y', 'canvas-lms-mcp-local'], env: { B: '2' } }));
+  const after = replaceEntryText(before, entryToToml({ command: 'npx', args: ['-y', 'canvas-lms-mcp-local'], env: { B: '2' } }, 'canvas'), 'canvas');
   const t = parseToml(after);
   assert.equal(t.profiles.work.model, 'y');
   assert.deepEqual({ ...t.mcp_servers.canvas.env }, { B: '2' });
